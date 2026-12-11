@@ -34,6 +34,7 @@ func NewOrchestrator(db *DatabaseManager, worker *WindscribeWorker) *Orchestrato
 }
 
 type TestConfig struct {
+	ClientBaseline     *ClientSettingsSnapshot `json:"clientBaseline,omitempty"`
 	SelectedLocations  []LocationData   `json:"selectedLocations"`
 	ProtocolPorts      map[string][]int `json:"protocolPorts"`
 	MasterInjection    bool             `json:"masterInjection"`
@@ -307,12 +308,15 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 		Message: "Synchronizing Anti-Censorship parameters with Windscribe Engine...",
 		Status:  "Configuring...",
 	})
-	_ = o.worker.ApplyConnectionTweaks(ctx, config, func(msg string) {
+	if err := o.worker.ApplyConnectionTweaks(ctx, config, func(msg string) {
 		sendUpdate(EventUpdate{
 			Message: msg,
 			Status:  "Configuring...",
 		})
-	})
+	}); err != nil {
+		sendUpdate(EventUpdate{Status: "Done", ErrorTitle: "Windscribe settings", ErrorMsg: err.Error()})
+		return
+	}
 
 	for i, task := range queue {
 		o.mu.Lock()

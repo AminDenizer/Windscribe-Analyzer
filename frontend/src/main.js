@@ -809,7 +809,8 @@ async function loadAmneziaConfigs(forceOnline = false) {
                 opt.innerText = cfg.name;
                 select.appendChild(opt);
             });
-            if (currentVal) select.value = currentVal;
+            if (![...select.options].some(o => o.value === currentVal)) select.add(new Option(currentVal || "—", currentVal));
+            select.value = currentVal;
         }
     } catch (e) {
         logMsg("Failed to load Amnezia configs: " + e, "log-error");
@@ -1000,10 +1001,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     try { await uiSettings.init(); } catch (err) { console.error("Settings load failed", err); }
     initCountryAndIspSelectors();
 
+    let isMac = false;
+    let clientBaseline = null;
     // Query OS from backend to customize supported protocols (e.g. Linux does not support IKEv2)
     try {
         if (window.go && window.go.main && window.go.main.App && window.go.main.App.GetOS) {
             const currentOS = await window.go.main.App.GetOS();
+            isMac = currentOS === "darwin";
             if (currentOS === "linux") {
                 delete VALID_PROTOCOLS["ikev2"];
             }
@@ -1023,6 +1027,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const masterInjection = document.getElementById("masterInjection");
     const manualModeBanner = document.getElementById("manualModeBanner");
     if (masterInjection) {
+        if (manualModeBanner) manualModeBanner.style.display = masterInjection.checked ? "none" : "block";
         masterInjection.addEventListener("change", () => {
             if (manualModeBanner) {
                 manualModeBanner.style.display = masterInjection.checked ? "none" : "block";
@@ -1032,7 +1037,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const btnReadClientSettings = document.getElementById("btnReadClientSettings");
     if (btnReadClientSettings) {
-        btnReadClientSettings.addEventListener("click", async () => {
+        const readSettings = async () => {
             btnReadClientSettings.disabled = true;
             const origText = btnReadClientSettings.innerText;
             btnReadClientSettings.innerText = "⏳ Reading Windscribe...";
@@ -1043,7 +1048,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                         document.getElementById("protocolTweaksMode").value = snap.protocolTweaksMode;
                         updateTweaksState();
                     }
-                    if (snap.amneziaConfig && document.getElementById("amneziaConfig")) {
+                    if (isMac) clientBaseline = snap;
+                    if (isMac || snap.amneziaConfig) {
+                        const select = document.getElementById("amneziaConfig");
+                        if (![...select.options].some(o => o.value === snap.amneziaConfig)) select.add(new Option(snap.amneziaConfig || "—", snap.amneziaConfig));
                         document.getElementById("amneziaConfig").value = snap.amneziaConfig;
                     }
                     if (snap.serverRouting && document.getElementById("serverRouting")) {
@@ -1061,12 +1069,15 @@ document.addEventListener("DOMContentLoaded", async () => {
                     logMsg(`Loaded active Windscribe settings (Tweaks: ${snap.protocolTweaksMode}, Preset: ${snap.amneziaConfig || "-"}, Routing: ${snap.serverRouting}, DNS: ${snap.internalDns}).`, "log-success");
                 }
             } catch (err) {
+                clientBaseline = null;
                 logMsg(`Could not read Windscribe client settings: ${err}`, "log-error");
             } finally {
                 btnReadClientSettings.disabled = false;
                 btnReadClientSettings.innerText = origText;
             }
-        });
+        };
+        btnReadClientSettings.addEventListener("click", readSettings);
+        if (isMac) await readSettings();
     }
     
     setTimeout(() => {
@@ -1290,9 +1301,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         const tweakModeVal = protocolTweaksModeElem ? protocolTweaksModeElem.value : "Enabled";
         const customSniElem = document.getElementById("customSni");
         let customSniVal = customSniElem ? customSniElem.value.trim() : "";
-        if (customSniVal === "example.com") customSniVal = "";
+        if (!isMac && customSniVal === "example.com") customSniVal = "";
 
         return {
+            clientBaseline,
             selectedLocations: selectedLocations,
             protocolPorts: protocolPorts,
             masterInjection: masterInjectionElem ? masterInjectionElem.checked : true,
@@ -1363,6 +1375,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (update.totalCount > 0 && typeof update.testedCount === "number") {
             syncCountdown(update.testedCount, update.totalCount);
         }
+
+        if (isMac && ["Done", "Stopped", "Connected & Held", "Connected (Paused)"].includes(update.status)) btnReadClientSettings?.click();
 
         // Handle CanResume state
         if (update.canResume) {
