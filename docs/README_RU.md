@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/Go-1.24+-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Версия Go" />
+  <img src="https://img.shields.io/badge/Go-1.26.11-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Версия Go" />
   <img src="https://img.shields.io/badge/Фреймворк-Wails_v2-DF0000?style=for-the-badge&logo=wails&logoColor=white" alt="Wails v2" />
   <img src="https://img.shields.io/badge/Фронтенд-Vite_%2B_JS-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite + Vanilla JS" />
   <img src="https://img.shields.io/badge/База_данных-SQLite3-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite3" />
@@ -47,8 +47,8 @@ flowchart TD
     end
 
     subgraph Storage["Хранилище и артефакты"]
-        DB[("База данных SQLite<br/>windscribe_ultra.db")]
-        ExcelFile["Таблицы аудита Excel<br/>reports/*.xlsx"]
+        DB[("База данных SQLite<br/>windscribe_results.db")]
+        ExcelFile["Таблицы аудита Excel<br/>Cache/Reports/session-*/*.xlsx"]
     end
 
     Frontend <-->|"Двунаправленные события"| Backend
@@ -73,6 +73,8 @@ flowchart TD
 - **Маршрутизация серверов (Server Routing):** Переключение режимов маршрутизации между `Auto` (0), `Regular` (1) и `Alternate` (2).
 - **Увеличенный TLS-паддинг (Large TLS Padding):** Динамическое управление параметром `ws-stealth-extra-tls-padding` в `windscribe_extra.conf`.
 - **Внутренний DNS (App Internal DNS):** Установка политики DNS (Cloudflare, Google, ControlD, OpenDNS, OS Default) непосредственно в приложении Windscribe.
+
+> В macOS Analyzer при запуске считывает настройки движка официального клиента формата v13. Применение изменений может перезапустить Windscribe.
 
 ### 2. Полное сканирование протоколов и портов
 Поддержка исчерпывающей матрицы протоколов и портов:
@@ -126,30 +128,17 @@ winget install AminDenizer.WindscribeUltraAnalyzer
 
 ---
 
-### ⚡ Быстрый запуск одной строкой в PowerShell (Windows)
-
-Откройте **PowerShell** и вставьте следующую команду, чтобы автоматически скачать, снять блокировку SmartScreen и запустить приложение:
-
-```powershell
-irm https://github.com/AminDenizer/Windscribe-Analyzer/releases/latest/download/windscribe-ultra-tester.exe -OutFile windscribe-ultra-tester.exe; Unblock-File .\windscribe-ultra-tester.exe; .\windscribe-ultra-tester.exe
-```
-
----
-
 ### 📦 Ручная загрузка
 
-1. Перейдите в раздел [Releases](../../releases/latest) и скачайте файл для вашей ОС:
-   - **Windows:** `windscribe-ultra-tester.exe` (или zip-архив)
-   - **macOS:** `windscribe-ultra-tester-macos-universal.zip`
-   - **Linux:** `windscribe-ultra-tester-linux-amd64.tar.gz`
-2. Запустите приложение. Никакой предварительной настройки или сложной установки не требуется!
+После успешной публикации новых сборок выберите пакет для своей архитектуры в разделе [Releases](../../releases) и проверьте SHA-256 по `checksums.txt`. Префикс имён пакетов — `windscribe-ultra-tester-`.
 
-> [!TIP]
-> **О предупреждении Windows SmartScreen:**  
-> Поскольку это открытый исходный код без дорогостоящего коммерческого сертификата подписи, браузер или Windows Defender может показать предупреждение:
-> - **Запуск через PowerShell:** Команда выше скачивает файл через терминал, минуя системные метки браузера Mark-of-the-Web.
-> - **Запуск через bat-файл:** Если вы скачали zip-архив, просто запустите `run_without_smartscreen.bat`.
-> - **В окне предупреждения:** Нажмите **«Подробнее»** (More info) → **«Выполнить в любом случае»** (Run anyway).
+- **Windows (x64 / ARM64):** `windows-{amd64,arm64}-setup.exe` или `windows-{amd64,arm64}.zip`; запустите установщик или распакуйте ZIP. Требуется WebView2.
+- **macOS (Apple Silicon / Intel):** `macos-{arm64,amd64}.dmg` или `macos-universal.dmg`; перенесите приложение в Applications. Также предусмотрен `macos-universal.zip`.
+- **Linux (x64 / ARM64):** `linux-{amd64,arm64}.deb` или `linux-{amd64,arm64}.tar.gz`; DEB рассчитан на совместимое окружение Ubuntu 24.04 с GTK3/WebKitGTK 4.1.
+
+Официальный клиент Windscribe и CLI устанавливаются отдельно. Пакеты не имеют коммерческой подписи издателя или нотаризации; проверьте происхождение и целостность файлов. Успешная сборка не подтверждает работу VPN на всех архитектурах.
+
+Данные пользователя и кэш отделены от каталога установки. Существующие кнопки Open Excel и Save PNG позволяют выбрать место сохранения. Точные пути, перенос данных и команды сборки описаны в [английском README](../README.md).
 
 ---
 

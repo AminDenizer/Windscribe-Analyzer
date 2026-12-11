@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/Go-1.24+-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go Version" />
+  <img src="https://img.shields.io/badge/Go-1.26.11-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go Version" />
   <img src="https://img.shields.io/badge/Framework-Wails_v2-DF0000?style=for-the-badge&logo=wails&logoColor=white" alt="Wails v2" />
   <img src="https://img.shields.io/badge/Frontend-Vite_%2B_JS-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite + Vanilla JS" />
   <img src="https://img.shields.io/badge/Database-SQLite3-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite3" />
@@ -49,8 +49,8 @@ flowchart TD
     end
 
     subgraph Storage["ذخیره‌سازی و خروجی‌ها"]
-        DB[("دیتابیس SQLite<br/>windscribe_ultra.db")]
-        ExcelFile["فایل‌های گزارش اکسل<br/>reports/*.xlsx"]
+        DB[("دیتابیس SQLite<br/>windscribe_results.db")]
+        ExcelFile["فایل‌های گزارش اکسل<br/>Cache/Reports/session-*/*.xlsx"]
     end
 
     Frontend <-->|"رویدادهای دوطرفه"| Backend
@@ -75,6 +75,8 @@ flowchart TD
 - **مسیریابی سرورها (Server Routing):** سوئیچ هوشمند بین حالت‌های `Auto` (خودکار)، `Regular` (عادی) و `Alternate` (جایگزین).
 - **پدینگ سایز بزرگ (Large TLS Padding):** فعال‌سازی یا غیرفعال‌سازی پارامتر `ws-stealth-extra-tls-padding` در فایل تنظیمات واینداسکرایب با اعمال لحظه‌ای.
 - **تزریق DNS داخلی (App Internal DNS):** امکان ست کردن DNS دلخواه (Cloudflare, Google, ControlD, OpenDNS, OS Default) بر روی کلاینت واینداسکرایب.
+
+> روی مک، Analyzer هنگام اجرا تنظیمات موتور نسخهٔ ۱۳ کلاینت رسمی را می‌خواند. اعمال تغییرات ممکن است Windscribe را دوباره راه‌اندازی کند.
 
 ### ۲. پایش و اسکن جامع پورت‌ها و پروتکل‌ها
 پشتیبانی کامل از تمامی پروتکل‌های واینداسکرایب همراه با پورت‌های متعدد:
@@ -128,30 +130,17 @@ winget install AminDenizer.WindscribeUltraAnalyzer
 
 ---
 
-### ⚡ اجرای تک‌خطی بدون نیاز به دانلود دستی در پاورشل (ویندوز)
-
-کافیست نرم‌افزار **PowerShell** ویندوز را باز کرده و دستور زیر را در آن پیست کنید تا آخرین نسخه دانلود، قفل‌زدایی و اجرا شود:
-
-```powershell
-irm https://github.com/AminDenizer/Windscribe-Analyzer/releases/latest/download/windscribe-ultra-tester.exe -OutFile windscribe-ultra-tester.exe; Unblock-File .\windscribe-ultra-tester.exe; .\windscribe-ultra-tester.exe
-```
-
----
-
 ### 📦 دانلود دستی بسته‌ها
 
-۱. به بخش [Releases](../../releases/latest) بروید و بسته مخصوص سیستم‌عامل خود را دانلود کنید:
-   - **ویندوز:** `windscribe-ultra-tester.exe` (یا فایل فشرده زیپ)
-   - **مک:** `windscribe-ultra-tester-macos-universal.zip`
-   - **لینوکس:** `windscribe-ultra-tester-linux-amd64.tar.gz`
-۲. فایل را اجرا کنید. نیازی به هیچ‌گونه نصب یا مراحل پیچیده نیست!
+پس از انتشار موفق Buildهای جدید، از بخش [Releases](../../releases) بسته متناسب با معماری سیستم را انتخاب و SHA-256 آن را با `checksums.txt` بررسی کنید. پیشوند نام بسته‌ها `windscribe-ultra-tester-` است.
 
-> [!TIP]
-> **نکته درباره پیام SmartScreen ویندوز:**  
-> به دلیل اینکه این نرم‌افزار متن‌باز است و امضای دیجیتال گران‌قیمت تجاری ندارد، ممکن است مرورگر یا اسمارت‌اسکرین پیامی نمایش دهد:
-> - **روش تک‌خطی پاورشل:** دستور بالا را بزنید (به دلیل دانلود مستقیم از ترمینال، پیام اسمارت‌اسکرین ظاهر نمی‌شود).
-> - **روش فایل Bat:** اگر فایل زیپ را دانلود کرده‌اید، فایل `run_without_smartscreen.bat` را اجرا کنید.
-> - **روش دستی:** در پنجره اسمارت‌اسکرین روی **More info** و سپس **Run anyway** کلیک کنید.
+- **ویندوز (x64 / ARM64):** `windows-{amd64,arm64}-setup.exe` یا `windows-{amd64,arm64}.zip`؛ نصب‌کننده را اجرا کنید یا فایل زیپ را استخراج کنید. WebView2 لازم است.
+- **مک (Apple Silicon / Intel):** `macos-{arm64,amd64}.dmg` یا `macos-universal.dmg`؛ برنامه را به Applications منتقل کنید. بسته `macos-universal.zip` نیز در نظر گرفته شده است.
+- **لینوکس (x64 / ARM64):** `linux-{amd64,arm64}.deb` یا `linux-{amd64,arm64}.tar.gz`؛ بسته DEB برای محیط سازگار با Ubuntu 24.04 و GTK3/WebKitGTK 4.1 است.
+
+کلاینت رسمی Windscribe و CLI آن باید جداگانه نصب شده و آماده استفاده باشند. بسته‌ها امضای تجاری یا Notarization ندارند؛ قبل از اجرا منشأ و صحت فایل را بررسی کنید. Build موفق به معنی تأیید عملکرد VPN روی همه معماری‌ها نیست.
+
+اطلاعات کاربر و Cache از مسیر نصب جدا هستند. دکمه‌های اصلی Open Excel و Save PNG محل ذخیره را از کاربر می‌پرسند. مسیرهای دقیق، انتقال داده‌های نسخه قبلی و دستورهای Build در [README انگلیسی](../README.md) توضیح داده شده‌اند.
 
 ---
 
