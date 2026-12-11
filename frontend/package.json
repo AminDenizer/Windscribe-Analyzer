@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "format:check": "node scripts/check-format.mjs"
+    "format:check": "node scripts/check-format.mjs",
+    "format:fix": "node scripts/check-format.mjs --write"
   },
   "devDependencies": {
     "prettier": "3.9.6",

@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { lstatSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { check, getFileInfo, resolveConfig } from "prettier";
-import { readFile } from "node:fs/promises";
+import { format, getFileInfo, resolveConfig } from "prettier";
+import { readFile, writeFile } from "node:fs/promises";
 
 process.chdir(fileURLToPath(new URL("../../", import.meta.url)));
 
@@ -12,6 +12,7 @@ function gitPaths(...args) {
         .filter(Boolean);
 }
 
+const write = process.argv.includes("--write");
 const paths = new Set([
     ...gitPaths(
         "diff",
@@ -30,15 +31,21 @@ for (const path of paths) {
         continue;
     let valid;
     if (path.endsWith(".go")) {
-        valid = !execFileSync("gofmt", ["-l", "./" + path], {
+        valid = !execFileSync("gofmt", [write ? "-w" : "-l", "./" + path], {
             encoding: "utf8",
         });
     } else if (/^frontend\/.*\.(js|mjs|css|html|json)$/.test(path)) {
         const options = await resolveConfig(path, { editorconfig: true });
-        valid = await check(await readFile(path, "utf8"), {
+        const original = await readFile(path, "utf8");
+        const formatted = await format(original, {
             ...options,
             filepath: path,
         });
+        valid = formatted === original;
+        if (write && !valid) {
+            await writeFile(path, formatted);
+            continue;
+        }
     } else continue;
     if (!valid) {
         console.error(path);
