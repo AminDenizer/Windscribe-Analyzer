@@ -117,72 +117,38 @@ function saveCustomOperator(country, opName) {
 let lastValidCountry = "";
 let lastValidIsp = "";
 
+function fillNetworkSelect(select, options, customLabel, selectedVal) {
+    select.replaceChildren(new Option("—", ""));
+    for (const value of new Set(options)) select.add(new Option(value, value));
+    select.add(new Option(customLabel, "__custom__"));
+    select.value = options.includes(selectedVal) ? selectedVal : "";
+}
+
+function fillCountries(select, selectedVal) {
+    const countries = [...Object.keys(DEFAULT_OPERATORS), ...getStoredCustomCountries()];
+    fillNetworkSelect(select, countries, "+ Add Custom Country...", selectedVal);
+}
+
+function fillOperators(select, country, selectedVal) {
+    const defaults = Object.hasOwn(DEFAULT_OPERATORS, country) ? DEFAULT_OPERATORS[country] : ["Other / Direct"];
+    fillNetworkSelect(select, [...defaults, ...getStoredCustomOperators(country)], "+ Add Custom Operator...", selectedVal);
+}
+
 function populateCountrySelect(selectedVal = "") {
     const select = document.getElementById("networkCountry");
-    if (!select) return;
-
-    const defaultCountries = ["Iran", "Russia", "China", "Other / Global"];
-    const customCountries = getStoredCustomCountries();
-    const allCountries = [...defaultCountries];
-    customCountries.forEach(c => {
-        if (!allCountries.includes(c)) allCountries.push(c);
-    });
-
-    select.replaceChildren(new Option("—", ""));
-    allCountries.forEach(country => {
-        const opt = document.createElement("option");
-        opt.value = country;
-        opt.textContent = country;
-        if (country === selectedVal) opt.selected = true;
-        select.appendChild(opt);
-    });
-
-    const customOpt = document.createElement("option");
-    customOpt.value = "__custom__";
-    customOpt.textContent = "+ Add Custom Country...";
-    select.appendChild(customOpt);
-
-    if (allCountries.includes(selectedVal)) {
-        select.value = selectedVal;
-        lastValidCountry = selectedVal;
-    } else {
-        select.value = "";
-        lastValidCountry = select.value;
-    }
+    fillCountries(select, selectedVal);
+    lastValidCountry = select.value;
 }
 
 function populateIspSelect(country, selectedVal = "") {
     const select = document.getElementById("networkIsp");
-    if (!select) return;
+    fillOperators(select, country, selectedVal);
+    lastValidIsp = select.value;
+}
 
-    const defaults = DEFAULT_OPERATORS[country] || ["Other / Direct"];
-    const customs = getStoredCustomOperators(country);
-    const allOps = [...defaults];
-    customs.forEach(op => {
-        if (!allOps.includes(op)) allOps.push(op);
-    });
-
-    select.replaceChildren(new Option("—", ""));
-    allOps.forEach(op => {
-        const opt = document.createElement("option");
-        opt.value = op;
-        opt.textContent = op;
-        if (op === selectedVal) opt.selected = true;
-        select.appendChild(opt);
-    });
-
-    const customOpt = document.createElement("option");
-    customOpt.value = "__custom__";
-    customOpt.textContent = "+ Add Custom Operator...";
-    select.appendChild(customOpt);
-
-    if (selectedVal && allOps.includes(selectedVal)) {
-        select.value = selectedVal;
-        lastValidIsp = selectedVal;
-    } else {
-        select.value = "";
-        lastValidIsp = select.value;
-    }
+function saveNetworkSelection() {
+    uiSettings.setItem("ws_network_country", lastValidCountry);
+    uiSettings.setItem("ws_network_isp", lastValidIsp);
 }
 
 function initCountryAndIspSelectors() {
@@ -216,8 +182,7 @@ function initCountryAndIspSelectors() {
                 lastValidCountry = countrySelect.value;
                 if (customCountryBox) customCountryBox.style.display = "none";
                 populateIspSelect(countrySelect.value);
-                uiSettings.setItem("ws_network_country", lastValidCountry);
-                uiSettings.setItem("ws_network_isp", lastValidIsp);
+                saveNetworkSelection();
             }
         });
     }
@@ -237,8 +202,7 @@ function initCountryAndIspSelectors() {
             saveCustomCountry(name);
             populateCountrySelect(name);
             populateIspSelect(name);
-            uiSettings.setItem("ws_network_country", lastValidCountry);
-            uiSettings.setItem("ws_network_isp", lastValidIsp);
+            saveNetworkSelection();
             customCountryInput.value = "";
             if (customCountryBox) customCountryBox.style.display = "none";
             logMsg(`Added custom country: ${name}`, "log-success");
@@ -275,8 +239,7 @@ function initCountryAndIspSelectors() {
                 }
             } else {
                 lastValidIsp = ispSelect.value;
-                uiSettings.setItem("ws_network_country", lastValidCountry);
-                uiSettings.setItem("ws_network_isp", lastValidIsp);
+                saveNetworkSelection();
                 if (customIspBox) customIspBox.style.display = "none";
             }
         });
@@ -297,8 +260,7 @@ function initCountryAndIspSelectors() {
             const country = countrySelect.value !== "__custom__" ? countrySelect.value : lastValidCountry;
             saveCustomOperator(country, name);
             populateIspSelect(country, name);
-            uiSettings.setItem("ws_network_country", lastValidCountry);
-            uiSettings.setItem("ws_network_isp", lastValidIsp);
+            saveNetworkSelection();
             customIspInput.value = "";
             if (customIspBox) customIspBox.style.display = "none";
             logMsg(`Added custom operator for ${country}: ${name}`, "log-success");
@@ -1881,13 +1843,64 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
+    const networkModal = document.getElementById("networkSetupModal");
+    const modalCountry = document.getElementById("modalCountrySelect");
+    const modalIsp = document.getElementById("modalIspSelect");
+    const typedCountry = document.getElementById("modalCustomCountryInput");
+    const typedIsp = document.getElementById("modalCustomIspInput");
+    let tourAfterNetworkSetup = false;
+
+    function startNetworkSetup(firstLanguageChoice) {
+        // Empty saved values mean the user skipped setup or cleared the sidebar.
+        if (uiSettings.getItem("ws_network_country") !== null || uiSettings.getItem("ws_network_isp") !== null) {
+            if (firstLanguageChoice) startGuidedTour();
+            return;
+        }
+        tourAfterNetworkSetup = firstLanguageChoice;
+        fillCountries(modalCountry, "");
+        fillOperators(modalIsp, "", "");
+        modalIsp.disabled = true;
+        networkModal.style.display = "flex";
+        modalCountry.focus();
+    }
+
+    modalCountry.onchange = () => {
+        typedCountry.style.display = modalCountry.value === "__custom__" ? "block" : "none";
+        fillOperators(modalIsp, modalCountry.value, "");
+        modalIsp.disabled = !modalCountry.value;
+        typedIsp.style.display = "none";
+    };
+    modalIsp.onchange = () => {
+        typedIsp.style.display = modalIsp.value === "__custom__" ? "block" : "none";
+    };
+
+    function closeNetworkSetup() {
+        saveNetworkSelection();
+        networkModal.style.display = "none";
+        if (tourAfterNetworkSetup) startGuidedTour();
+    }
+    document.getElementById("btnSkipNetworkSetup").onclick = closeNetworkSetup;
+    document.getElementById("btnConfirmNetworkSetup").onclick = () => {
+        const customCountry = modalCountry.value === "__custom__";
+        const customIsp = modalIsp.value === "__custom__";
+        const country = customCountry ? typedCountry.value.trim() : modalCountry.value;
+        const isp = customIsp ? typedIsp.value.trim() : modalIsp.value;
+        if (!country || country === "__custom__") return (customCountry ? typedCountry : modalCountry).focus();
+        if (!isp || isp === "__custom__") return (customIsp ? typedIsp : modalIsp).focus();
+        if (customCountry) saveCustomCountry(country);
+        if (customIsp) saveCustomOperator(country, isp);
+        populateCountrySelect(country);
+        populateIspSelect(country, isp);
+        closeNetworkSetup();
+    };
+
     if (onboardingModal) {
         onboardingModal.querySelectorAll(".lang-choice-btn").forEach(btn => {
             btn.addEventListener("click", () => {
                 const isFirstRun = !uiSettings.getItem("ws_lang");
                 applyLanguage(btn.dataset.lang || "en");
                 onboardingModal.style.display = "none";
-                if (isFirstRun) startGuidedTour();
+                if (isFirstRun) startNetworkSetup(true);
             });
         });
         onboardingModal.addEventListener("click", (e) => {
@@ -1906,6 +1919,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         onboardingModal.style.display = "flex";
     } else {
         applyLanguage(savedLang || "en");
+        startNetworkSetup(false);
     }
     runStartupEnvCheck();
 
