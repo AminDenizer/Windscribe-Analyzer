@@ -258,10 +258,10 @@ Run these commands from the **repository root**. If your terminal is already in 
 | `npm --prefix frontend run dev` | Start Vite for browser-side UI development. Features that call Go require the desktop app. |
 | `npm --prefix frontend run build` | Build the production web assets in `frontend/dist/`. |
 | `npm --prefix frontend run preview` | Serve the last frontend build locally after running the build command. |
-| `npm --prefix frontend run format:check` | Check changed and new Go and frontend source files with gofmt and Prettier. Print files that need formatting. |
-| `npm --prefix frontend run format:fix` | Format those same files in the working tree. Review the diff before staging. |
 
-Both formatting commands use Git to select files. They operate on whole files, skip generated Wails bindings and build output, and leave the staging area untouched.
+### Repository formatting
+
+From the repository root, run `npm --prefix frontend ci` once to install the pinned Prettier version. Use `npm run format:check` to check the project or `npm run format:fix` to format it. Prettier uses the root `.prettierrc` for supported files, including frontend code, Markdown, YAML and JSON. Go files use the installed Go toolchain’s `gofmt`. The commands require a POSIX shell and `find` (on Windows, use Git Bash with its tools on PATH). Review the working-tree diff before staging.
 
 ### Other release targets
 
