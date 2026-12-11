@@ -5,9 +5,11 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "format:check": "node scripts/check-format.mjs"
   },
   "devDependencies": {
+    "prettier": "3.9.6",
     "vite": "^7.0.0"
   }
 }
