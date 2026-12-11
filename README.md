@@ -180,7 +180,7 @@ Use the existing **Open Excel** button or **Open File** in the notification to c
 
 ## 📖 Usage Workflow
 
-1. **Select Network Country & ISP**: Choose your current location (**Iran**, **Russia**, etc.) and corresponding provider, or add a custom country/operator if not listed.
+1. **Select Network Country & ISP**: At first launch, confirm your country and provider or skip the prompt. Analyzer remembers either choice. Update the network in the sidebar whenever you switch providers. The next test uses the updated label.
 2. **Configure Anti-Censorship** (with Injection off, selected values are report metadata):
    - Enable **Protocol Tweaks**.
    - Select an **Amnezia Config** preset (e.g. `J - Iran Junk Packets`).
@@ -207,6 +207,7 @@ Use the existing **Open Excel** button or **Open File** in the notification to c
 
 Exported workbooks contain session measurements and selected settings (not a verified snapshot of applied client settings):
 - **Columns**: Timestamp, Country, ISP / Operator, Location, Protocol, Port, SNI Domain, Amnezia Config, Server Routing, Large TLS, Connect Time (s), Ping (ms), Jitter (ms), Download (Mbps), Upload (Mbps), Status.
+- **Connection outcomes**: `SUCCESS` indicates a verified connection. `UNVERIFIED` means verification did not complete successfully after a handshake. `TIMEOUT` means the connection deadline expired. For unsuccessful connections, the ping, jitter, download and upload cells are blank.
 - **Conditional Highlighting**: Color-coded rows (Green, Yellow, Red) based on latency and throughput thresholds.
 
 ---
@@ -227,19 +228,42 @@ go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0
 # Add the Go bin directory to PATH in your shell.
 go mod download
 go mod verify
-cd frontend && npm ci && npm run build && cd ..
+npm --prefix frontend ci
+# Build the assets embedded by Go before running Go tests on a fresh checkout.
+npm --prefix frontend run build
 ```
 
-Native macOS example (bash/zsh):
+### Go backend and desktop app
+
+Run these commands from the **repository root**. On macOS with bash or zsh, select the build toolchain in the current shell:
 
 ```bash
 export GOTOOLCHAIN=go1.26.11
 export PATH="$(go env GOROOT)/bin:$(go env GOPATH)/bin:$PATH"
-go test -v ./...
-wails dev
-# after quitting dev mode
-wails build -clean -platform darwin/arm64
 ```
+
+| Command | Purpose |
+|---|---|
+| `go test ./...` | Run backend tests on macOS or Windows. On Linux with WebKitGTK 4.1 use `go test -tags webkit2_41 ./...`. |
+| `wails dev` | Start the full desktop app with the Go backend, native bindings and Vite development server. Use this for VPN and native file-dialog testing. |
+| `wails build -platform darwin/arm64` | Build the Apple Silicon application bundle in `build/bin/` on macOS. |
+
+### Frontend and formatting commands
+
+Run these commands from the **repository root**. If your terminal is already in `frontend/`, omit `--prefix frontend`.
+
+| Command | Purpose |
+|---|---|
+| `npm --prefix frontend ci` | Install the frontend dependencies from the lockfile. |
+| `npm --prefix frontend run dev` | Start Vite for browser-side UI development. Features that call Go require the desktop app. |
+| `npm --prefix frontend run build` | Build the production web assets in `frontend/dist/`. |
+| `npm --prefix frontend run preview` | Serve the last frontend build locally after running the build command. |
+| `npm --prefix frontend run format:check` | Check changed and new Go and frontend source files with gofmt and Prettier. Print files that need formatting. |
+| `npm --prefix frontend run format:fix` | Format those same files in the working tree. Review the diff before staging. |
+
+Both formatting commands use Git to select files. They operate on whole files, skip generated Wails bindings and build output, and leave the staging area untouched.
+
+### Other release targets
 
 Windows: `wails build -clean -platform windows/amd64 -nsis` (or `windows/arm64` on the matching runner). Linux: `go test -tags webkit2_41 ./...` and `wails build -clean -platform linux/amd64 -tags webkit2_41` (or `linux/arm64`). Output: `build/bin/`.
 
@@ -250,7 +274,7 @@ GitHub Actions: manually run **Multi-Platform Build and Release** on a branch to
 ## ❓ FAQ
 
 - **How does the tool communicate with Windscribe?**  
-  It controls the native `windscribe-cli.exe` binary directly via non-blocking background worker processes.
+  It runs the official client’s native CLI in background worker processes: `windscribe-cli` on macOS and Linux, and `windscribe-cli.exe` on Windows.
 - **Why is Custom SNI enabled only for Stealth and WStunnel?**  
   SNI domain fronting is an obfuscation feature specific to TLS-wrapped protocols (Stealth and WStunnel).
 - **Does it require administrative privileges?**  
