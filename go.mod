@@ -2,6 +2,8 @@ module windscribe-ultra-tester
 
 go 1.25.0
 
+toolchain go1.26.11
+
 require (
 	github.com/showwin/speedtest-go v1.7.10
 	github.com/wailsapp/wails/v2 v2.13.0

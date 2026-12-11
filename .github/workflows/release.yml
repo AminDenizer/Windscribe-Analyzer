@@ -2,193 +2,237 @@ name: Multi-Platform Build and Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GO_VERSION: '1.26.11'
+  NODE_VERSION: '24.17.0'
+  WAILS_VERSION: 'v2.13.0'
+  GOTOOLCHAIN: local
 
 jobs:
-  build-windows:
-    name: Build Windows x64
-    runs-on: windows-latest
+  build:
+    name: Build ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, target: windows-amd64, platform: windows/amd64, arch: amd64, os: windows }
+          - { runner: windows-11-arm, target: windows-arm64, platform: windows/arm64, arch: arm64, os: windows }
+          - { runner: macos-15, target: macos-arm64, platform: darwin/arm64, arch: arm64, os: macos }
+          - { runner: macos-15-intel, target: macos-amd64, platform: darwin/amd64, arch: amd64, os: macos }
+          - { runner: macos-15, target: macos-universal, platform: darwin/universal, arch: universal, os: macos }
+          - { runner: ubuntu-24.04, target: linux-amd64, platform: linux/amd64, arch: amd64, os: linux }
+          - { runner: ubuntu-24.04-arm, target: linux-arm64, platform: linux/arm64, arch: arm64, os: linux }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
-          fetch-depth: 0
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: 'stable'
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: false
           cache: true
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: 'npm'
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
           cache-dependency-path: frontend/package-lock.json
-
-      - name: Install Wails CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
-
-      - name: Install Frontend Dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Build Windows Executable
-        run: wails build -platform windows/amd64
-
-      - name: Sign Windows Executable (Authenticode)
-        shell: pwsh
-        run: |
-          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=Windscribe Ultra Tester, O=Open Source Community" -CertStoreLocation "Cert:\CurrentUser\My" -HashAlgorithm SHA256
-          Set-AuthenticodeSignature -FilePath "build/bin/windscribe-ultra-tester.exe" -Certificate $cert -TimestampServer "http://timestamp.digicert.com"
-
-      - name: Package Windows Artifacts
-        shell: pwsh
-        run: |
-          mkdir dist-windows
-          Copy-Item build/bin/windscribe-ultra-tester.exe dist-windows/
-          Copy-Item run_without_smartscreen.bat dist-windows/
-          Compress-Archive -Path build/bin/windscribe-ultra-tester.exe, run_without_smartscreen.bat -DestinationPath dist-windows/windscribe-ultra-tester-windows-amd64.zip
-
-      - name: Upload Windows Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-windows
-          path: dist-windows/*
-
-  build-macos:
-    name: Build macOS Universal
-    runs-on: macos-latest
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: 'stable'
-          cache: true
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install Wails CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
-
-      - name: Install Frontend Dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Build macOS Universal App
-        run: wails build -platform darwin/universal
-
-      - name: Package macOS Artifact
-        run: |
-          mkdir dist-macos
-          cd build/bin
-          zip -r ../../dist-macos/windscribe-ultra-tester-macos-universal.zip windscribe-ultra-tester.app
-          cd ../..
-
-      - name: Upload macOS Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-macos
-          path: dist-macos/*
-
-  build-linux:
-    name: Build Linux x64
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Install Linux Build Dependencies
+      - name: Linux build dependencies (WebKitGTK 4.1)
+        if: matrix.os == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.0-dev pkg-config build-essential
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: 'stable'
-          cache: true
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install Wails CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
-
-      - name: Install Frontend Dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Build Linux Executable
-        run: wails build -platform linux/amd64
-
-      - name: Package Linux Artifact
+          sudo apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev xdg-user-dirs
+      - name: Install NSIS on Windows
+        if: matrix.os == 'windows'
+        shell: pwsh
         run: |
-          mkdir dist-linux
-          cd build/bin
-          tar -czvf ../../dist-linux/windscribe-ultra-tester-linux-amd64.tar.gz windscribe-ultra-tester
-          cd ../..
-
-      - name: Upload Linux Artifact
+          $ErrorActionPreference = 'Stop'
+          $nsis = Get-Command makensis.exe -ErrorAction SilentlyContinue
+          if (-not $nsis) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'NSIS install failed' }
+          }
+          $dir = Join-Path ${env:ProgramFiles(x86)} 'NSIS'
+          if (Test-Path "$dir\makensis.exe") { $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append }
+      - name: Install pinned Wails CLI
+        shell: bash
+        run: |
+          go install "github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}"
+          node -e 'const fs=require("fs"),path=require("path"),cp=require("child_process");fs.appendFileSync(process.env.GITHUB_PATH,path.join(cp.execFileSync("go",["env","GOPATH"],{encoding:"utf8"}).trim(),"bin")+"\n")'
+      - name: Set package version from tag
+        shell: bash
+        run: |
+          node -e 'const fs=require("fs");const p="wails.json";const w=JSON.parse(fs.readFileSync(p));const ref=process.env.GITHUB_REF_NAME;const m=/^v(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(ref);if(process.env.GITHUB_REF_TYPE==="tag"&&!m)throw Error("Expected vMAJOR.MINOR.PATCH[-prerelease]");const v=m?m[1]:"0.0.0";w.info={...w.info,productVersion:v};fs.writeFileSync(p,JSON.stringify(w,null,2)+"\n")'
+      - name: Verify toolchain and dependencies
+        shell: bash
+        run: |
+          go version
+          node --version
+          wails version
+          go mod download
+          go mod verify
+      - name: Build frontend for tests
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Go tests (no VPN login required)
+        shell: bash
+        run: |
+          if [ '${{ matrix.os }}' = linux ]; then
+            go test -tags webkit2_41 -v ./...
+          else
+            go test -v ./...
+          fi
+      - name: Build Windows app and NSIS installer
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: wails build -clean -platform '${{ matrix.platform }}' -nsis
+      - name: Build macOS app
+        if: matrix.os == 'macos'
+        run: wails build -clean -platform '${{ matrix.platform }}'
+      - name: Build Linux app
+        if: matrix.os == 'linux'
+        run: wails build -clean -platform '${{ matrix.platform }}' -tags webkit2_41
+      - name: Package Windows
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force dist-release | Out-Null
+          $exe = 'build/bin/windscribe-ultra-tester.exe'
+          if (!(Test-Path $exe)) { throw 'Executable missing' }
+          $installers = @(Get-ChildItem build/bin -Filter '*-installer.exe')
+          if ($installers.Count -ne 1) { throw 'Expected exactly one NSIS installer' }
+          # Verify PE machine type (0x8664 AMD64; 0xaa64 ARM64).
+          $b = [System.IO.File]::ReadAllBytes((Resolve-Path $exe).Path)
+          $offset = [BitConverter]::ToInt32($b, 0x3c)
+          $machine = [BitConverter]::ToUInt16($b, $offset + 4)
+          $expected = if ('${{ matrix.arch }}' -eq 'arm64') { 0xaa64 } else { 0x8664 }
+          if ($machine -ne $expected) { throw "Unexpected executable architecture $machine" }
+          Copy-Item $installers[0].FullName "dist-release/windscribe-ultra-tester-${{ matrix.target }}-setup.exe"
+          Compress-Archive -Path $exe -DestinationPath "dist-release/windscribe-ultra-tester-${{ matrix.target }}.zip"
+      - name: Package macOS
+        if: matrix.os == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist-release
+          APP=build/bin/windscribe-ultra-tester.app
+          BIN="$APP/Contents/MacOS/windscribe-ultra-tester"
+          file "$BIN"
+          case '${{ matrix.arch }}' in
+            amd64) lipo -verify_arch x86_64 "$BIN" ;;
+            arm64) lipo -verify_arch arm64 "$BIN" ;;
+            universal) lipo -verify_arch arm64 x86_64 "$BIN" ;;
+          esac
+          codesign --verify --deep --strict "$APP"
+          STAGE=$(mktemp -d)
+          trap 'rm -rf "$STAGE"' EXIT
+          ditto "$APP" "$STAGE/Windscribe Analyzer.app"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create -volname 'Windscribe Analyzer' -srcfolder "$STAGE" -format UDZO "dist-release/windscribe-ultra-tester-${{ matrix.target }}.dmg"
+          if [ '${{ matrix.arch }}' = universal ]; then
+            ditto -c -k --sequesterRsrc --keepParent "$APP" "dist-release/windscribe-ultra-tester-${{ matrix.target }}.zip"
+          fi
+      - name: Package Linux
+        if: matrix.os == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist-release
+          BIN=build/bin/windscribe-ultra-tester
+          file "$BIN"
+          case '${{ matrix.arch }}' in
+            amd64) readelf -h "$BIN" | grep 'Advanced Micro Devices X86-64' ;;
+            arm64) readelf -h "$BIN" | grep 'AArch64' ;;
+          esac
+          tar -czf "dist-release/windscribe-ultra-tester-${{ matrix.target }}.tar.gz" -C build/bin windscribe-ultra-tester
+          STAGE=$(mktemp -d)
+          trap 'rm -rf "$STAGE"' EXIT
+          mkdir -p "$STAGE/DEBIAN" "$STAGE/usr/bin" "$STAGE/usr/share/applications" "$STAGE/usr/share/icons/hicolor/1024x1024/apps"
+          install -m 0755 "$BIN" "$STAGE/usr/bin/windscribe-ultra-tester"
+          install -m 0644 build/appicon.png "$STAGE/usr/share/icons/hicolor/1024x1024/apps/windscribe-ultra-tester.png"
+          VERSION=$(node -p 'require("./wails.json").info.productVersion')
+          cat > "$STAGE/DEBIAN/control" <<CONTROL
+          Package: windscribe-ultra-tester
+          Version: $VERSION
+          Architecture: ${{ matrix.arch }}
+          Maintainer: Windscribe Analyzer contributors
+          Section: net
+          Priority: optional
+          Depends: libgtk-3-0t64 | libgtk-3-0, libwebkit2gtk-4.1-0
+          Description: Independent Windscribe VPN diagnostics tool
+           Requires a separately installed and signed-in Windscribe CLI.
+          CONTROL
+          cat > "$STAGE/usr/share/applications/windscribe-ultra-tester.desktop" <<DESKTOP
+          [Desktop Entry]
+          Type=Application
+          Name=Windscribe Analyzer
+          Exec=windscribe-ultra-tester
+          Icon=windscribe-ultra-tester
+          Categories=Network;Utility;
+          Terminal=false
+          DESKTOP
+          dpkg-deb --root-owner-group --build "$STAGE" "dist-release/windscribe-ultra-tester-${{ matrix.target }}.deb"
+      - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
-          name: release-linux
-          path: dist-linux/*
+          name: release-${{ matrix.target }}
+          path: dist-release/*
+          if-no-files-found: error
 
   publish-release:
-    name: Publish Multi-Platform Release
-    needs: [build-windows, build-macos, build-linux]
-    runs-on: ubuntu-22.04
+    name: Prepare draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
-      - name: Download All Artifacts
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
+          pattern: release-*
           path: release-assets
           merge-multiple: true
-
-      - name: Generate Checksums
+      - name: Verify all 12 packages and generate checksums
         working-directory: release-assets
+        shell: bash
         run: |
-          sha256sum * > checksums.txt
-          cat checksums.txt
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            test -s "windscribe-ultra-tester-windows-$arch-setup.exe"
+            test -s "windscribe-ultra-tester-windows-$arch.zip"
+            test -s "windscribe-ultra-tester-linux-$arch.deb"
+            test -s "windscribe-ultra-tester-linux-$arch.tar.gz"
+            test -s "windscribe-ultra-tester-macos-$arch.dmg"
+          done
+          test -s windscribe-ultra-tester-macos-universal.dmg
+          test -s windscribe-ultra-tester-macos-universal.zip
+          sha256sum *.exe *.zip *.dmg *.deb *.tar.gz > checksums.txt
+          sha256sum -c checksums.txt
+      - uses: softprops/action-gh-release@v2
         with:
           name: Windscribe Ultra Analyzer ${{ github.ref_name }}
           files: release-assets/*
-          draft: false
-          prerelease: false
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
           body: |
-            ## Windscribe Ultra Analyzer (${{ github.ref_name }})
-
             ### Downloads
-            - **Windows (x64)**: `windscribe-ultra-tester.exe` / `windscribe-ultra-tester-windows-amd64.zip`
-            - **macOS (Universal - Apple Silicon & Intel)**: `windscribe-ultra-tester-macos-universal.zip` (`.app` bundle)
-            - **Linux (x64)**: `windscribe-ultra-tester-linux-amd64.tar.gz`
-            - **Checksums**: `checksums.txt` (SHA-256)
+            Windows x64/ARM64: installer EXE or portable ZIP.
+            macOS Apple Silicon/Intel: DMG, plus Universal DMG/ZIP.
+            Linux x64/ARM64: DEB or tar.gz (GTK3 + WebKitGTK 4.1).
+            Verify each download against `checksums.txt`.
 
-            > **Prerequisite**: Install and sign in to the official **Windscribe desktop application / CLI** before running.
+            The official Windscribe client/CLI must be installed and signed in separately.
+            These builds are not publisher-signed/notarized; review provenance and test on real devices before publishing. macOS live settings injection is disabled; configure the official client manually.

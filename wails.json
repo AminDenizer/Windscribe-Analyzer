@@ -9,5 +9,9 @@
   "author": {
     "name": "",
     "email": "a.m.denizer@gmail.com"
+  },
+  "info": {
+    "productName": "Windscribe Analyzer",
+    "productVersion": "0.0.0"
   }
 }
