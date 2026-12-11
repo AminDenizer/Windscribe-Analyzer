@@ -50,8 +50,8 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 
 	// Define styles
 	headerStyle, _ := f.NewStyle(&excelize.Style{
-		Font: &excelize.Font{Bold: true, Color: "#FFFFFF", Size: 11},
-		Fill: excelize.Fill{Type: "pattern", Color: []string{"#1A2332"}, Pattern: 1},
+		Font:      &excelize.Font{Bold: true, Color: "#FFFFFF", Size: 11},
+		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#1A2332"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true},
 		Border: []excelize.Border{
 			{Type: "top", Color: "#3E4C5E", Style: 1},
@@ -62,8 +62,8 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 	})
 
 	greenRowStyle, _ := f.NewStyle(&excelize.Style{
-		Font: &excelize.Font{Color: "#006100", Bold: true, Size: 10},
-		Fill: excelize.Fill{Type: "pattern", Color: []string{"#E2EFDA"}, Pattern: 1},
+		Font:      &excelize.Font{Color: "#006100", Bold: true, Size: 10},
+		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#E2EFDA"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
 		Border: []excelize.Border{
 			{Type: "bottom", Color: "#C6EFCE", Style: 1},
@@ -71,8 +71,8 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 	})
 
 	yellowRowStyle, _ := f.NewStyle(&excelize.Style{
-		Font: &excelize.Font{Color: "#7F6000", Size: 10},
-		Fill: excelize.Fill{Type: "pattern", Color: []string{"#FFF2CC"}, Pattern: 1},
+		Font:      &excelize.Font{Color: "#7F6000", Size: 10},
+		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#FFF2CC"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
 		Border: []excelize.Border{
 			{Type: "bottom", Color: "#FFE29C", Style: 1},
@@ -80,8 +80,8 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 	})
 
 	redRowStyle, _ := f.NewStyle(&excelize.Style{
-		Font: &excelize.Font{Color: "#9C0006", Size: 10},
-		Fill: excelize.Fill{Type: "pattern", Color: []string{"#FCE4D6"}, Pattern: 1},
+		Font:      &excelize.Font{Color: "#9C0006", Size: 10},
+		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#FCE4D6"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
 		Border: []excelize.Border{
 			{Type: "bottom", Color: "#FFC7CE", Style: 1},

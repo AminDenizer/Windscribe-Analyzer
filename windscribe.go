@@ -218,7 +218,7 @@ func (w *WindscribeWorker) Disconnect(ctx context.Context) error {
 func (w *WindscribeWorker) GetLocations(ctx context.Context) ([]string, error) {
 	out, err := w.RunCLI(ctx, "locations")
 	var locs []string
-	
+
 	if err == nil {
 		lines := strings.Split(out, "\n")
 		for _, line := range lines {
@@ -269,4 +269,3 @@ func (w *WindscribeWorker) GetAmneziaPresets(ctx context.Context) ([]AmneziaConf
 	}
 	return presets, nil
 }
-

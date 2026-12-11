@@ -10,17 +10,20 @@ export const TRANSLATIONS = {
         networkIsp: "Network ISP / Operator",
         antiCensorship: "Anti-Censorship",
         liveEngineInjection: "Live Engine Injection",
-        manualModeDesc: "Zero-Touch Mode (2 options): 1) Fill fields below manually as report metadata, or 2) Click below to read active Windscribe settings from Registry.",
+        manualModeDesc:
+            "Zero-Touch Mode (2 options): 1) Fill fields below manually as report metadata, or 2) Click below to read active Windscribe settings from Registry.",
         readClientSettings: "📥 Read Active Client Settings",
         protocolTweaks: "Protocol Tweaks",
-        protocolTweaksDesc: "Protocol-level changes made to WireGuard, OpenVPN, and Stealth protocols.",
+        protocolTweaksDesc:
+            "Protocol-level changes made to WireGuard, OpenVPN, and Stealth protocols.",
         optEnabled: "Enabled",
         optAuto: "Auto",
         optDisabled: "Disabled",
         optRegular: "Regular",
         optAlternate: "Alternate",
         amneziaConfig: "Amnezia Config",
-        amneziaDesc: "Obfuscation presets applied to WireGuard, OpenVPN, and Stealth.",
+        amneziaDesc:
+            "Obfuscation presets applied to WireGuard, OpenVPN, and Stealth.",
         serverRouting: "Server Routing",
         largeTls: "Large TLS Padding",
         customSni: "Custom SNI Domain",
@@ -52,7 +55,8 @@ export const TRANSLATIONS = {
         shuffleProtocols: "Shuffle Protocols / Ports",
         connectAndHold: "Pause on First Connected Node",
         firewallTipTitle: "Firewall Tip:",
-        firewallTipBody: "Set Windscribe Firewall to Always On (not Always On+) or Auto → Before Connection to prevent speedtest route leaks.",
+        firewallTipBody:
+            "Set Windscribe Firewall to Always On (not Always On+) or Auto → Before Connection to prevent speedtest route leaks.",
         liveMetrics: "Live Metrics",
         openExcel: "Open Excel (.xlsx)",
         settingsTitle: "Settings",
@@ -68,20 +72,49 @@ export const TRANSLATIONS = {
         sortTimeAsc: "Oldest First",
         sortDownload: "Fastest Download",
         netSetupTitle: "Confirm Current Network",
-        netSetupSubtitle: "Please confirm your active country and ISP/operator so your benchmark logs and reports are categorized accurately.",
+        netSetupSubtitle:
+            "Please confirm your active country and ISP/operator so your benchmark logs and reports are categorized accurately.",
         netSetupConfirm: "Confirm & Continue",
         tourPrev: "Back",
         tourNext: "Next",
         tourDone: "Finish",
         tourSkip: "Skip",
         tourSteps: [
-            { target: "#networkIdentityCard", title: "1. Country & ISP", body: "Select both your current Country and ISP/Operator here. Missing from either list? Click '+ Custom' to add your own." },
-            { target: "#antiCensorshipCard", title: "2. Anti-Censorship (Try It!)", body: "Keep 'Live Engine Injection' ON to push tweaks/presets, or toggle it OFF right now to reveal Zero-Touch Manual mode: enter metadata manually or click 'Read Active Client Settings' from Registry." },
-            { target: "#locationsSectionCard", title: "3. Selection Mode & Locations", body: "Choose Manual/Smart/Discovery mode, search cities or servers, and pick locations. Use Refresh to fetch live nodes." },
-            { target: ".protocols-master-card", title: "4. Protocols & Ports", body: "Select one or multiple protocols and ports. Incompatible SNI or Amnezia fields disable automatically with a note." },
-            { target: "#timingStabilizeCard", title: "5. Timeouts & Tunnel Stabilization", body: "Configure Connect timeout, Speed Wait, and the Tunnel Stabilization window/threshold (verified on your active virtual adapter)." },
-            { target: "#speedExecutionCard", title: "6. Speed Engine & Modes", body: "Pick Ookla/Cloudflare, shuffle locations/protocols to evade DPI, or enable 'Pause on First Connected Node' to stop on your first hit." },
-            { target: ".log-card", title: "7. Live Results, Sort & Share", body: "Watch Live Console, sort Verified Nodes by Best Score or Time, export Excel, or Share clean Text/PNG cards." }
+            {
+                target: "#networkIdentityCard",
+                title: "1. Country & ISP",
+                body: "Select both your current Country and ISP/Operator here. Missing from either list? Click '+ Custom' to add your own.",
+            },
+            {
+                target: "#antiCensorshipCard",
+                title: "2. Anti-Censorship (Try It!)",
+                body: "Keep 'Live Engine Injection' ON to push tweaks/presets, or toggle it OFF right now to reveal Zero-Touch Manual mode: enter metadata manually or click 'Read Active Client Settings' from Registry.",
+            },
+            {
+                target: "#locationsSectionCard",
+                title: "3. Selection Mode & Locations",
+                body: "Choose Manual/Smart/Discovery mode, search cities or servers, and pick locations. Use Refresh to fetch live nodes.",
+            },
+            {
+                target: ".protocols-master-card",
+                title: "4. Protocols & Ports",
+                body: "Select one or multiple protocols and ports. Incompatible SNI or Amnezia fields disable automatically with a note.",
+            },
+            {
+                target: "#timingStabilizeCard",
+                title: "5. Timeouts & Tunnel Stabilization",
+                body: "Configure Connect timeout, Speed Wait, and the Tunnel Stabilization window/threshold (verified on your active virtual adapter).",
+            },
+            {
+                target: "#speedExecutionCard",
+                title: "6. Speed Engine & Modes",
+                body: "Pick Ookla/Cloudflare, shuffle locations/protocols to evade DPI, or enable 'Pause on First Connected Node' to stop on your first hit.",
+            },
+            {
+                target: ".log-card",
+                title: "7. Live Results, Sort & Share",
+                body: "Watch Live Console, sort Verified Nodes by Best Score or Time, export Excel, or Share clean Text/PNG cards.",
+            },
         ],
         clear: "Clear",
         emptyTable: "No successful connections recorded in this session yet.",
@@ -99,20 +132,25 @@ export const TRANSLATIONS = {
         useCustomCliLabel: "Use Custom windscribe-cli Path",
         customCliPath: "Custom windscribe-cli Path",
         cliPathHint: "Leave empty to use default system path.",
-        sniActiveNote: "Active for Stealth & WStunnel (automatically skipped for other protocols).",
-        sniDisabledNote: "Disabled: None of the selected protocols support SNI (Stealth / WStunnel only).",
-        tweaksActiveNote: "Applies to WireGuard, OpenVPN (UDP/TCP), and Stealth (skipped for WStunnel / IKEv2).",
-        tweaksDisabledNote: "Disabled: Selected protocols (WStunnel / IKEv2) do not support Protocol Tweaks or Amnezia presets.",
+        sniActiveNote:
+            "Active for Stealth & WStunnel (automatically skipped for other protocols).",
+        sniDisabledNote:
+            "Disabled: None of the selected protocols support SNI (Stealth / WStunnel only).",
+        tweaksActiveNote:
+            "Applies to WireGuard, OpenVPN (UDP/TCP), and Stealth (skipped for WStunnel / IKEv2).",
+        tweaksDisabledNote:
+            "Disabled: Selected protocols (WStunnel / IKEv2) do not support Protocol Tweaks or Amnezia presets.",
         saveSettings: "Save",
         resetDefault: "Reset Default",
         welcomeTitle: "Choose Your Language",
-        welcomeSubtitle: "Select your preferred interface language. You can change this anytime in Settings.",
+        welcomeSubtitle:
+            "Select your preferred interface language. You can change this anytime in Settings.",
         matrixPrefix: "Selected",
         matrixLocs: "Locs",
         matrixProtos: "Protos",
         matrixPorts: "Ports",
         matrixTests: "Tests",
-        matrixEst: "Est"
+        matrixEst: "Est",
     },
     fa: {
         dir: "ltr",
@@ -125,10 +163,12 @@ export const TRANSLATIONS = {
         networkIsp: "اپراتور / اینترنت (ISP)",
         antiCensorship: "ضد سانسور",
         liveEngineInjection: "تزریق زنده به هسته",
-        manualModeDesc: "حالت بدون تزریق (۲ انتخاب): ۱) فیلدهای زیر را دستی به عنوان متادیتا پر کنید، یا ۲) با دکمه زیر تنظیمات فعلی را مستقیماً از رجیستری بخوانید.",
+        manualModeDesc:
+            "حالت بدون تزریق (۲ انتخاب): ۱) فیلدهای زیر را دستی به عنوان متادیتا پر کنید، یا ۲) با دکمه زیر تنظیمات فعلی را مستقیماً از رجیستری بخوانید.",
         readClientSettings: "📥 خواندن تنظیمات فعلی کلاینت",
         protocolTweaks: "تنظیمات پروتکل",
-        protocolTweaksDesc: "تغییرات سطح پروتکل برای WireGuard، OpenVPN و Stealth.",
+        protocolTweaksDesc:
+            "تغییرات سطح پروتکل برای WireGuard، OpenVPN و Stealth.",
         optEnabled: "فعال",
         optAuto: "خودکار",
         optDisabled: "غیرفعال",
@@ -167,7 +207,8 @@ export const TRANSLATIONS = {
         shuffleProtocols: "تصادفی‌سازی پروتکل / پورت",
         connectAndHold: "توقف در اولین اتصال موفق",
         firewallTipTitle: "نکته فایروال:",
-        firewallTipBody: "فایروال Windscribe را روی Always On یا Auto → Before Connection بگذارید تا نشت مسیر رخ ندهد.",
+        firewallTipBody:
+            "فایروال Windscribe را روی Always On یا Auto → Before Connection بگذارید تا نشت مسیر رخ ندهد.",
         liveMetrics: "متریک‌های زنده",
         openExcel: "بازکردن اکسل (.xlsx)",
         settingsTitle: "تنظیمات",
@@ -183,20 +224,49 @@ export const TRANSLATIONS = {
         sortTimeAsc: "قدیمی‌ترین (صعودی)",
         sortDownload: "بیشترین سرعت دانلود",
         netSetupTitle: "تایید شبکه و اپراتور فعلی",
-        netSetupSubtitle: "لطفاً کشور و اپراتور اینترنت فعلی خود را مشخص کنید تا گزارش‌ها و آمارها به اشتباه دسته‌بندی نشوند.",
+        netSetupSubtitle:
+            "لطفاً کشور و اپراتور اینترنت فعلی خود را مشخص کنید تا گزارش‌ها و آمارها به اشتباه دسته‌بندی نشوند.",
         netSetupConfirm: "تایید و ادامه",
         tourPrev: "قبلی",
         tourNext: "بعدی",
         tourDone: "پایان",
         tourSkip: "ردکردن",
         tourSteps: [
-            { target: "#networkIdentityCard", title: "۱. کشور و اپراتور", body: "کشور و اپراتور اینترنت فعلی را با هم انتخاب کنید. اگر در لیست نبود، با «+ دلخواه» اضافه کنید." },
-            { target: "#antiCensorshipCard", title: "۲. ضد سانسور (امتحان کنید!)", body: "با روشن‌بودن تزریق زنده تنظیمات به هسته اعمال می‌شوند؛ همین الان می‌توانید تیک آن را خاموش کنید تا دو گزینه حالت بدون تزریق (ورود دستی یا خواندن از رجیستری) نمایش داده شوند." },
-            { target: "#locationsSectionCard", title: "۳. حالت انتخاب و لوکیشن‌ها", body: "حالت انتخاب (دستی/هوشمند/تصادفی) و سرورها یا کشورها را انتخاب و با دکمه بروزرسانی همگام‌سازی کنید." },
-            { target: ".protocols-master-card", title: "۴. پروتکل‌ها و پورت‌ها", body: "یک یا چند پروتکل و پورت را تیک بزنید؛ فیلدهای ناسازگار (SNI یا Amnezia) خودکار غیرفعال می‌شوند." },
-            { target: "#timingStabilizeCard", title: "۵. زمان انتظار و پایدارسازی تانل", body: "تایم‌اوت اتصال، مکث سرعت و بازه/حجم پایدارسازی آداپتور مجازی را متناسب با نت خود تنظیم کنید." },
-            { target: "#speedExecutionCard", title: "۶. موتور سرعت و حالت اجرا", body: "موتور Ookla/Cloudflare، تصادفی‌سازی صف (ضد DPI) یا توقف در اولین اتصال موفق را تنظیم کنید." },
-            { target: ".log-card", title: "۷. نتایج زنده، مرتب‌سازی و اشتراک‌گذاری", body: "کنسول زنده، مرتب‌سازی نودها بر اساس بهترین کیفیت یا زمان، اکسل و خروجی عکس/متن تمیز در این بخش است." }
+            {
+                target: "#networkIdentityCard",
+                title: "۱. کشور و اپراتور",
+                body: "کشور و اپراتور اینترنت فعلی را با هم انتخاب کنید. اگر در لیست نبود، با «+ دلخواه» اضافه کنید.",
+            },
+            {
+                target: "#antiCensorshipCard",
+                title: "۲. ضد سانسور (امتحان کنید!)",
+                body: "با روشن‌بودن تزریق زنده تنظیمات به هسته اعمال می‌شوند؛ همین الان می‌توانید تیک آن را خاموش کنید تا دو گزینه حالت بدون تزریق (ورود دستی یا خواندن از رجیستری) نمایش داده شوند.",
+            },
+            {
+                target: "#locationsSectionCard",
+                title: "۳. حالت انتخاب و لوکیشن‌ها",
+                body: "حالت انتخاب (دستی/هوشمند/تصادفی) و سرورها یا کشورها را انتخاب و با دکمه بروزرسانی همگام‌سازی کنید.",
+            },
+            {
+                target: ".protocols-master-card",
+                title: "۴. پروتکل‌ها و پورت‌ها",
+                body: "یک یا چند پروتکل و پورت را تیک بزنید؛ فیلدهای ناسازگار (SNI یا Amnezia) خودکار غیرفعال می‌شوند.",
+            },
+            {
+                target: "#timingStabilizeCard",
+                title: "۵. زمان انتظار و پایدارسازی تانل",
+                body: "تایم‌اوت اتصال، مکث سرعت و بازه/حجم پایدارسازی آداپتور مجازی را متناسب با نت خود تنظیم کنید.",
+            },
+            {
+                target: "#speedExecutionCard",
+                title: "۶. موتور سرعت و حالت اجرا",
+                body: "موتور Ookla/Cloudflare، تصادفی‌سازی صف (ضد DPI) یا توقف در اولین اتصال موفق را تنظیم کنید.",
+            },
+            {
+                target: ".log-card",
+                title: "۷. نتایج زنده، مرتب‌سازی و اشتراک‌گذاری",
+                body: "کنسول زنده، مرتب‌سازی نودها بر اساس بهترین کیفیت یا زمان، اکسل و خروجی عکس/متن تمیز در این بخش است.",
+            },
         ],
         clear: "پاک‌کردن",
         emptyTable: "هنوز اتصال موفقی در این نشست ثبت نشده است.",
@@ -214,20 +284,25 @@ export const TRANSLATIONS = {
         useCustomCliLabel: "استفاده از مسیر دلخواه windscribe-cli",
         customCliPath: "مسیر دلخواه windscribe-cli",
         cliPathHint: "برای استفاده از مسیر پیش‌فرض سیستم خالی بگذارید.",
-        sniActiveNote: "فعال برای Stealth و WStunnel (در سایر پروتکل‌ها خودکار نادیده گرفته می‌شود).",
-        sniDisabledNote: "غیرفعال: هیچ‌کدام از پروتکل‌های انتخابی از SNI پشتیبانی نمی‌کنند (فقط Stealth / WStunnel).",
-        tweaksActiveNote: "فقط روی WireGuard، OpenVPN (UDP/TCP) و Stealth اعمال می‌شود (در WStunnel / IKEv2 نادیده گرفته می‌شود).",
-        tweaksDisabledNote: "غیرفعال: پروتکل‌های انتخابی (WStunnel / IKEv2) از Tweaks و Amnezia پشتیبانی نمی‌کنند.",
+        sniActiveNote:
+            "فعال برای Stealth و WStunnel (در سایر پروتکل‌ها خودکار نادیده گرفته می‌شود).",
+        sniDisabledNote:
+            "غیرفعال: هیچ‌کدام از پروتکل‌های انتخابی از SNI پشتیبانی نمی‌کنند (فقط Stealth / WStunnel).",
+        tweaksActiveNote:
+            "فقط روی WireGuard، OpenVPN (UDP/TCP) و Stealth اعمال می‌شود (در WStunnel / IKEv2 نادیده گرفته می‌شود).",
+        tweaksDisabledNote:
+            "غیرفعال: پروتکل‌های انتخابی (WStunnel / IKEv2) از Tweaks و Amnezia پشتیبانی نمی‌کنند.",
         saveSettings: "ذخیره",
         resetDefault: "پیش‌فرض",
         welcomeTitle: "انتخاب زبان برنامه",
-        welcomeSubtitle: "زبان مورد نظر خود را انتخاب کنید. هر زمان از بخش تنظیمات قابل تغییر است.",
+        welcomeSubtitle:
+            "زبان مورد نظر خود را انتخاب کنید. هر زمان از بخش تنظیمات قابل تغییر است.",
         matrixPrefix: "انتخاب",
         matrixLocs: "لوکیشن",
         matrixProtos: "پروتکل",
         matrixPorts: "پورت",
         matrixTests: "تست",
-        matrixEst: "تخمین"
+        matrixEst: "تخمین",
     },
     ru: {
         dir: "ltr",
@@ -240,10 +315,12 @@ export const TRANSLATIONS = {
         networkIsp: "Провайдер / Оператор",
         antiCensorship: "Анти-цензура",
         liveEngineInjection: "Инъекция в движок",
-        manualModeDesc: "Режим без инъекции (2 варианта): 1) заполните поля вручную как метаданные отчёта, или 2) нажмите ниже для чтения активных настроек из реестра.",
+        manualModeDesc:
+            "Режим без инъекции (2 варианта): 1) заполните поля вручную как метаданные отчёта, или 2) нажмите ниже для чтения активных настроек из реестра.",
         readClientSettings: "📥 Прочитать настройки клиента",
         protocolTweaks: "Твики протокола",
-        protocolTweaksDesc: "Настройки уровня протокола для WireGuard, OpenVPN и Stealth.",
+        protocolTweaksDesc:
+            "Настройки уровня протокола для WireGuard, OpenVPN и Stealth.",
         optEnabled: "Включено",
         optAuto: "Авто",
         optDisabled: "Отключено",
@@ -282,7 +359,8 @@ export const TRANSLATIONS = {
         shuffleProtocols: "Перемешать протоколы / порты",
         connectAndHold: "Пауза на первом успешном подключении",
         firewallTipTitle: "Совет по Firewall:",
-        firewallTipBody: "Установите Firewall в Always On или Auto → Before Connection во избежание утечек.",
+        firewallTipBody:
+            "Установите Firewall в Always On или Auto → Before Connection во избежание утечек.",
         liveMetrics: "Метрики в реальном времени",
         openExcel: "Открыть Excel (.xlsx)",
         settingsTitle: "Настройки",
@@ -298,20 +376,49 @@ export const TRANSLATIONS = {
         sortTimeAsc: "Сначала старые",
         sortDownload: "Макс. скорость",
         netSetupTitle: "Подтвердите текущую сеть",
-        netSetupSubtitle: "Укажите страну и интернет-провайдера для корректного сохранения результатов и отчётов.",
+        netSetupSubtitle:
+            "Укажите страну и интернет-провайдера для корректного сохранения результатов и отчётов.",
         netSetupConfirm: "Подтвердить и продолжить",
         tourPrev: "Назад",
         tourNext: "Далее",
         tourDone: "Готово",
         tourSkip: "Пропустить",
         tourSteps: [
-            { target: "#networkIdentityCard", title: "1. Страна и провайдер", body: "Выберите страну и интернет-провайдера. Если вашего нет в списке, нажмите «+ Своя»." },
-            { target: "#antiCensorshipCard", title: "2. Анти-цензура (попробуйте!)", body: "Включите инъекцию для передачи параметров в движок, или отключите её прямо сейчас, чтобы увидеть 2 варианта ручного режима: ручной ввод или чтение из реестра." },
-            { target: "#locationsSectionCard", title: "3. Режим выбора и локации", body: "Выберите режим (Ручной/Умный/Случайный) и нужные серверы или страны." },
-            { target: ".protocols-master-card", title: "4. Протоколы и порты", body: "Отметьте протоколы и порты. Несовместимые опции (SNI / Amnezia) отключаются автоматически." },
-            { target: "#timingStabilizeCard", title: "5. Таймауты и стабилизация", body: "Настройте таймаут подключения, паузу и порог проверки реального трафика на виртуальном адаптере." },
-            { target: "#speedExecutionCard", title: "6. Движок и режимы", body: "Выберите Ookla/Cloudflare, перемешивание очереди или паузу на первом успешном подключении." },
-            { target: ".log-card", title: "7. Результаты, сортировка и Share", body: "Следите за консолью, сортируйте узлы по качеству или времени и делитесь текстом или PNG." }
+            {
+                target: "#networkIdentityCard",
+                title: "1. Страна и провайдер",
+                body: "Выберите страну и интернет-провайдера. Если вашего нет в списке, нажмите «+ Своя».",
+            },
+            {
+                target: "#antiCensorshipCard",
+                title: "2. Анти-цензура (попробуйте!)",
+                body: "Включите инъекцию для передачи параметров в движок, или отключите её прямо сейчас, чтобы увидеть 2 варианта ручного режима: ручной ввод или чтение из реестра.",
+            },
+            {
+                target: "#locationsSectionCard",
+                title: "3. Режим выбора и локации",
+                body: "Выберите режим (Ручной/Умный/Случайный) и нужные серверы или страны.",
+            },
+            {
+                target: ".protocols-master-card",
+                title: "4. Протоколы и порты",
+                body: "Отметьте протоколы и порты. Несовместимые опции (SNI / Amnezia) отключаются автоматически.",
+            },
+            {
+                target: "#timingStabilizeCard",
+                title: "5. Таймауты и стабилизация",
+                body: "Настройте таймаут подключения, паузу и порог проверки реального трафика на виртуальном адаптере.",
+            },
+            {
+                target: "#speedExecutionCard",
+                title: "6. Движок и режимы",
+                body: "Выберите Ookla/Cloudflare, перемешивание очереди или паузу на первом успешном подключении.",
+            },
+            {
+                target: ".log-card",
+                title: "7. Результаты, сортировка и Share",
+                body: "Следите за консолью, сортируйте узлы по качеству или времени и делитесь текстом или PNG.",
+            },
         ],
         clear: "Очистить",
         emptyTable: "Успешных подключений в этой сессии пока нет.",
@@ -329,20 +436,25 @@ export const TRANSLATIONS = {
         useCustomCliLabel: "Указать свой путь к windscribe-cli",
         customCliPath: "Путь к windscribe-cli",
         cliPathHint: "Оставьте пустым для пути по умолчанию.",
-        sniActiveNote: "Активно для Stealth и WStunnel (автоматически пропускается для остальных).",
-        sniDisabledNote: "Отключено: выбранные протоколы не поддерживают SNI (только Stealth / WStunnel).",
-        tweaksActiveNote: "Применяется к WireGuard, OpenVPN (UDP/TCP) и Stealth (пропускается для WStunnel / IKEv2).",
-        tweaksDisabledNote: "Отключено: выбранные протоколы (WStunnel / IKEv2) не поддерживают Tweaks / Amnezia.",
+        sniActiveNote:
+            "Активно для Stealth и WStunnel (автоматически пропускается для остальных).",
+        sniDisabledNote:
+            "Отключено: выбранные протоколы не поддерживают SNI (только Stealth / WStunnel).",
+        tweaksActiveNote:
+            "Применяется к WireGuard, OpenVPN (UDP/TCP) и Stealth (пропускается для WStunnel / IKEv2).",
+        tweaksDisabledNote:
+            "Отключено: выбранные протоколы (WStunnel / IKEv2) не поддерживают Tweaks / Amnezia.",
         saveSettings: "Сохранить",
         resetDefault: "Сброс",
         welcomeTitle: "Выберите язык",
-        welcomeSubtitle: "Выберите язык интерфейса. Вы всегда можете изменить его в настройках.",
+        welcomeSubtitle:
+            "Выберите язык интерфейса. Вы всегда можете изменить его в настройках.",
         matrixPrefix: "Выбрано",
         matrixLocs: "Лок.",
         matrixProtos: "Прот.",
         matrixPorts: "Порт.",
         matrixTests: "Тестов",
-        matrixEst: "Оценка"
+        matrixEst: "Оценка",
     },
     zh: {
         dir: "ltr",
@@ -355,10 +467,12 @@ export const TRANSLATIONS = {
         networkIsp: "网络运营商 / ISP",
         antiCensorship: "抗审查设置",
         liveEngineInjection: "实时内核注入",
-        manualModeDesc: "零接触模式（2种方式）：1) 手动填写下方参数作为报告元数据，或 2) 点击下方直接从注册表读取当前客户端配置。",
+        manualModeDesc:
+            "零接触模式（2种方式）：1) 手动填写下方参数作为报告元数据，或 2) 点击下方直接从注册表读取当前客户端配置。",
         readClientSettings: "📥 读取当前客户端设置",
         protocolTweaks: "协议微调",
-        protocolTweaksDesc: "应用于 WireGuard、OpenVPN 和 Stealth 协议的底层参数。",
+        protocolTweaksDesc:
+            "应用于 WireGuard、OpenVPN 和 Stealth 协议的底层参数。",
         optEnabled: "已启用",
         optAuto: "自动",
         optDisabled: "已禁用",
@@ -397,7 +511,8 @@ export const TRANSLATIONS = {
         shuffleProtocols: "随机协议 / 端口",
         connectAndHold: "首个成功节点后暂停",
         firewallTipTitle: "防火墙提示：",
-        firewallTipBody: "请将 Windscribe 防火墙设为 Always On 或 Auto → Before Connection 以防路由泄漏。",
+        firewallTipBody:
+            "请将 Windscribe 防火墙设为 Always On 或 Auto → Before Connection 以防路由泄漏。",
         liveMetrics: "实时指标",
         openExcel: "打开 Excel (.xlsx)",
         settingsTitle: "设置",
@@ -413,20 +528,49 @@ export const TRANSLATIONS = {
         sortTimeAsc: "时间升序 (最早)",
         sortDownload: "下载最快",
         netSetupTitle: "确认当前网络环境",
-        netSetupSubtitle: "请确认您当前的国家与网络运营商，以确保测试记录和报告准确分类。",
+        netSetupSubtitle:
+            "请确认您当前的国家与网络运营商，以确保测试记录和报告准确分类。",
         netSetupConfirm: "确认并继续",
         tourPrev: "上一步",
         tourNext: "下一步",
         tourDone: "完成",
         tourSkip: "跳过",
         tourSteps: [
-            { target: "#networkIdentityCard", title: "1. 国家与运营商", body: "选择当前国家和网络运营商。若列表中没有，请点击「+ 自定义」添加。" },
-            { target: "#antiCensorshipCard", title: "2. 抗审查配置（可点击体验！）", body: "开启注入可推送预设与 SNI；现在就可以关闭此开关，查看零接触模式的两种方式：手动填写或从注册表读取。" },
-            { target: "#locationsSectionCard", title: "3. 选择模式与节点", body: "选择手动/智能/探索模式并勾选需要测试的国家或服务器。" },
-            { target: ".protocols-master-card", title: "4. 协议与端口", body: "勾选协议与端口，不支持 SNI 或 Amnezia 的选项会自动禁用并提示。" },
-            { target: "#timingStabilizeCard", title: "5. 超时与隧道稳定性", body: "设置连接超时、测速等待以及虚拟网卡真实流量检测的阈值与时间窗口。" },
-            { target: "#speedExecutionCard", title: "6. 测速引擎与运行模式", body: "选择 Ookla/Cloudflare、随机队列防 DPI 或首个成功节点后暂停。" },
-            { target: ".log-card", title: "7. 实时结果、排序与分享", body: "查看日志、按综合评分或时间排序已验证节点、导出 Excel 或分享清晰文本与 PNG 图片。" }
+            {
+                target: "#networkIdentityCard",
+                title: "1. 国家与运营商",
+                body: "选择当前国家和网络运营商。若列表中没有，请点击「+ 自定义」添加。",
+            },
+            {
+                target: "#antiCensorshipCard",
+                title: "2. 抗审查配置（可点击体验！）",
+                body: "开启注入可推送预设与 SNI；现在就可以关闭此开关，查看零接触模式的两种方式：手动填写或从注册表读取。",
+            },
+            {
+                target: "#locationsSectionCard",
+                title: "3. 选择模式与节点",
+                body: "选择手动/智能/探索模式并勾选需要测试的国家或服务器。",
+            },
+            {
+                target: ".protocols-master-card",
+                title: "4. 协议与端口",
+                body: "勾选协议与端口，不支持 SNI 或 Amnezia 的选项会自动禁用并提示。",
+            },
+            {
+                target: "#timingStabilizeCard",
+                title: "5. 超时与隧道稳定性",
+                body: "设置连接超时、测速等待以及虚拟网卡真实流量检测的阈值与时间窗口。",
+            },
+            {
+                target: "#speedExecutionCard",
+                title: "6. 测速引擎与运行模式",
+                body: "选择 Ookla/Cloudflare、随机队列防 DPI 或首个成功节点后暂停。",
+            },
+            {
+                target: ".log-card",
+                title: "7. 实时结果、排序与分享",
+                body: "查看日志、按综合评分或时间排序已验证节点、导出 Excel 或分享清晰文本与 PNG 图片。",
+            },
         ],
         clear: "清空",
         emptyTable: "当前会话尚无成功连接记录。",
@@ -445,9 +589,12 @@ export const TRANSLATIONS = {
         customCliPath: "自定义 windscribe-cli 路径",
         cliPathHint: "留空以使用系统默认路径。",
         sniActiveNote: "仅对 Stealth 和 WStunnel 生效（其他协议自动跳过）。",
-        sniDisabledNote: "已禁用：当前所选协议不支持 SNI（仅限 Stealth / WStunnel）。",
-        tweaksActiveNote: "应用于 WireGuard、OpenVPN (UDP/TCP) 和 Stealth（WStunnel / IKEv2 自动跳过）。",
-        tweaksDisabledNote: "已禁用：所选协议（WStunnel / IKEv2）不支持协议微调或 Amnezia 预设。",
+        sniDisabledNote:
+            "已禁用：当前所选协议不支持 SNI（仅限 Stealth / WStunnel）。",
+        tweaksActiveNote:
+            "应用于 WireGuard、OpenVPN (UDP/TCP) 和 Stealth（WStunnel / IKEv2 自动跳过）。",
+        tweaksDisabledNote:
+            "已禁用：所选协议（WStunnel / IKEv2）不支持协议微调或 Amnezia 预设。",
         saveSettings: "保存",
         resetDefault: "恢复默认",
         welcomeTitle: "选择界面语言",
@@ -457,8 +604,8 @@ export const TRANSLATIONS = {
         matrixProtos: "协议",
         matrixPorts: "端口",
         matrixTests: "测试数",
-        matrixEst: "预计"
-    }
+        matrixEst: "预计",
+    },
 };
 
 export function countryCodeToFlag(code) {
