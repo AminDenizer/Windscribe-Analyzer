@@ -2,7 +2,7 @@ name: Multi-Platform Build and Release
 
 on:
   push:
-    tags: ['v*']
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -13,9 +13,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  GO_VERSION: '1.26.11'
-  NODE_VERSION: '24.17.0'
-  WAILS_VERSION: 'v2.13.0'
+  GO_VERSION: "1.26.11"
+  NODE_VERSION: "24.17.0"
+  WAILS_VERSION: "v2.13.0"
   GOTOOLCHAIN: local
 
 jobs:
@@ -25,13 +25,55 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: windows-2025, target: windows-amd64, platform: windows/amd64, arch: amd64, os: windows }
-          - { runner: windows-11-arm, target: windows-arm64, platform: windows/arm64, arch: arm64, os: windows }
-          - { runner: macos-15, target: macos-arm64, platform: darwin/arm64, arch: arm64, os: macos }
-          - { runner: macos-15-intel, target: macos-amd64, platform: darwin/amd64, arch: amd64, os: macos }
-          - { runner: macos-15, target: macos-universal, platform: darwin/universal, arch: universal, os: macos }
-          - { runner: ubuntu-24.04, target: linux-amd64, platform: linux/amd64, arch: amd64, os: linux }
-          - { runner: ubuntu-24.04-arm, target: linux-arm64, platform: linux/arm64, arch: arm64, os: linux }
+          - {
+              runner: windows-2025,
+              target: windows-amd64,
+              platform: windows/amd64,
+              arch: amd64,
+              os: windows,
+            }
+          - {
+              runner: windows-11-arm,
+              target: windows-arm64,
+              platform: windows/arm64,
+              arch: arm64,
+              os: windows,
+            }
+          - {
+              runner: macos-15,
+              target: macos-arm64,
+              platform: darwin/arm64,
+              arch: arm64,
+              os: macos,
+            }
+          - {
+              runner: macos-15-intel,
+              target: macos-amd64,
+              platform: darwin/amd64,
+              arch: amd64,
+              os: macos,
+            }
+          - {
+              runner: macos-15,
+              target: macos-universal,
+              platform: darwin/universal,
+              arch: universal,
+              os: macos,
+            }
+          - {
+              runner: ubuntu-24.04,
+              target: linux-amd64,
+              platform: linux/amd64,
+              arch: amd64,
+              os: linux,
+            }
+          - {
+              runner: ubuntu-24.04-arm,
+              target: linux-arm64,
+              platform: linux/arm64,
+              arch: arm64,
+              os: linux,
+            }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:

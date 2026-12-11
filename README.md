@@ -138,10 +138,10 @@ flowchart TD
 
 ## 🚀 Installation & Quick Start
 
-### 🪟 Install via Windows Package Manager (Winget) *(Coming Soon)*
+### 🪟 Install via Windows Package Manager (Winget) _(Coming Soon)_
 
 > [!NOTE]
-> *(Coming Soon)* The package has been submitted to the official Windows Package Manager repository and is currently undergoing final Microsoft moderation. Once merged, you can install and update directly via:
+> _(Coming Soon)_ The package has been submitted to the official Windows Package Manager repository and is currently undergoing final Microsoft moderation. Once merged, you can install and update directly via:
 
 ```powershell
 winget install AminDenizer.WindscribeUltraAnalyzer
@@ -153,12 +153,12 @@ winget install AminDenizer.WindscribeUltraAnalyzer
 
 Once the new builds have been published, download the matching package from this repository's [Releases](../../releases) page and verify SHA-256 with `checksums.txt`.
 
-| Platform | Architecture | Package suffix (prefix `windscribe-ultra-tester-`) |
-|---|---|---|
-| Windows | x64 / ARM64 | `windows-{amd64,arm64}-setup.exe` or `windows-{amd64,arm64}.zip` |
-| macOS | Apple Silicon / Intel | `macos-{arm64,amd64}.dmg` |
-| macOS | Universal | `macos-universal.dmg` or `macos-universal.zip` |
-| Linux | x64 / ARM64 | `linux-{amd64,arm64}.deb` or `linux-{amd64,arm64}.tar.gz` |
+| Platform | Architecture          | Package suffix (prefix `windscribe-ultra-tester-`)               |
+| -------- | --------------------- | ---------------------------------------------------------------- |
+| Windows  | x64 / ARM64           | `windows-{amd64,arm64}-setup.exe` or `windows-{amd64,arm64}.zip` |
+| macOS    | Apple Silicon / Intel | `macos-{arm64,amd64}.dmg`                                        |
+| macOS    | Universal             | `macos-universal.dmg` or `macos-universal.zip`                   |
+| Linux    | x64 / ARM64           | `linux-{amd64,arm64}.deb` or `linux-{amd64,arm64}.tar.gz`        |
 
 On macOS, drag the application from the DMG into Applications. Do not run directly from a read-only DMG. On Windows, run the installer or extract the portable ZIP. On compatible Debian-based Linux, use `sudo apt install ./<package>.deb`; the tarball requires the runtime libraries separately. Launch as a normal user.
 
@@ -168,13 +168,13 @@ Save PNG in Verified Nodes also opens a native save dialog; the existing timesta
 
 ## 📂 Local data & reports
 
-| Data | macOS | Windows | Linux |
-|---|---|---|---|
-| SQLite database | `~/Library/Application Support/Windscribe Analyzer` | `%LOCALAPPDATA%/Windscribe Analyzer` | `$XDG_DATA_HOME/windscribe-analyzer` (default `~/.local/share`) |
-| UI settings (`settings.json`) | same as database | `%APPDATA%/Windscribe Analyzer` | `$XDG_CONFIG_HOME/windscribe-analyzer` (default `~/.config`) |
-| Cache | `~/Library/Caches/Windscribe Analyzer` | `%LOCALAPPDATA%/Windscribe Analyzer/Cache` | `$XDG_CACHE_HOME/windscribe-analyzer` (default `~/.cache`) |
-| Temporary session reports | `Reports` inside Cache | `Reports` inside Cache | `Reports` inside Cache |
-| Saved Excel reports | User-selected path (Documents suggested) | User-selected path (Documents suggested) | User-selected path (Documents suggested) |
+| Data                          | macOS                                               | Windows                                    | Linux                                                           |
+| ----------------------------- | --------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------- |
+| SQLite database               | `~/Library/Application Support/Windscribe Analyzer` | `%LOCALAPPDATA%/Windscribe Analyzer`       | `$XDG_DATA_HOME/windscribe-analyzer` (default `~/.local/share`) |
+| UI settings (`settings.json`) | same as database                                    | `%APPDATA%/Windscribe Analyzer`            | `$XDG_CONFIG_HOME/windscribe-analyzer` (default `~/.config`)    |
+| Cache                         | `~/Library/Caches/Windscribe Analyzer`              | `%LOCALAPPDATA%/Windscribe Analyzer/Cache` | `$XDG_CACHE_HOME/windscribe-analyzer` (default `~/.cache`)      |
+| Temporary session reports     | `Reports` inside Cache                              | `Reports` inside Cache                     | `Reports` inside Cache                                          |
+| Saved Excel reports           | User-selected path (Documents suggested)            | User-selected path (Documents suggested)   | User-selected path (Documents suggested)                        |
 
 Use the existing **Open Excel** button or **Open File** in the notification to choose where to save the current session workbook and open the saved copy. The default name remains `Windscribe_Results_YYYY-MM-DD_HH-MM-SS.xlsx`. Cancel leaves the report in Cache and saves nothing to the chosen folder. Existing files are not overwritten; choose a different name. Temporary reports may be cleared with Cache. UI settings migrate from the existing WebView localStorage when available. The original Windscribe client settings are separate. No automatic migration of old databases is performed: close both versions, back up the old database and any sidecar files, and copy into the new data directory only if no database exists there. Do not overwrite an active database. Restore a valid backed-up `cached_locations.json` to the new Cache directory if the online list is unavailable. Old caches are not migrated automatically. For SQLite, use a consistent backup (for example SQLite CLI `.backup`) and verify `PRAGMA integrity_check;` before restoring.
 
@@ -206,6 +206,7 @@ Use the existing **Open Excel** button or **Open File** in the notification to c
 ## 📊 Excel Report Structure
 
 Exported workbooks contain session measurements and selected settings (not a verified snapshot of applied client settings):
+
 - **Columns**: Timestamp, Country, ISP / Operator, Location, Protocol, Port, SNI Domain, Amnezia Config, Server Routing, Large TLS, Connect Time (s), Ping (ms), Jitter (ms), Download (Mbps), Upload (Mbps), Status.
 - **Connection outcomes**: `SUCCESS` indicates a verified connection. `UNVERIFIED` means verification did not complete successfully after a handshake. `TIMEOUT` means the connection deadline expired. For unsuccessful connections, the ping, jitter, download and upload cells are blank.
 - **Conditional Highlighting**: Color-coded rows (Green, Yellow, Red) based on latency and throughput thresholds.
@@ -242,22 +243,22 @@ export GOTOOLCHAIN=go1.26.11
 export PATH="$(go env GOROOT)/bin:$(go env GOPATH)/bin:$PATH"
 ```
 
-| Command | Purpose |
-|---|---|
-| `go test ./...` | Run backend tests on macOS or Windows. On Linux with WebKitGTK 4.1 use `go test -tags webkit2_41 ./...`. |
-| `wails dev` | Start the full desktop app with the Go backend, native bindings and Vite development server. Use this for VPN and native file-dialog testing. |
-| `wails build -platform darwin/arm64` | Build the Apple Silicon application bundle in `build/bin/` on macOS. |
+| Command                              | Purpose                                                                                                                                       |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `go test ./...`                      | Run backend tests on macOS or Windows. On Linux with WebKitGTK 4.1 use `go test -tags webkit2_41 ./...`.                                      |
+| `wails dev`                          | Start the full desktop app with the Go backend, native bindings and Vite development server. Use this for VPN and native file-dialog testing. |
+| `wails build -platform darwin/arm64` | Build the Apple Silicon application bundle in `build/bin/` on macOS.                                                                          |
 
 ### Frontend and formatting commands
 
 Run these commands from the **repository root**. If your terminal is already in `frontend/`, omit `--prefix frontend`.
 
-| Command | Purpose |
-|---|---|
-| `npm --prefix frontend ci` | Install the frontend dependencies from the lockfile. |
-| `npm --prefix frontend run dev` | Start Vite for browser-side UI development. Features that call Go require the desktop app. |
-| `npm --prefix frontend run build` | Build the production web assets in `frontend/dist/`. |
-| `npm --prefix frontend run preview` | Serve the last frontend build locally after running the build command. |
+| Command                             | Purpose                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| `npm --prefix frontend ci`          | Install the frontend dependencies from the lockfile.                                       |
+| `npm --prefix frontend run dev`     | Start Vite for browser-side UI development. Features that call Go require the desktop app. |
+| `npm --prefix frontend run build`   | Build the production web assets in `frontend/dist/`.                                       |
+| `npm --prefix frontend run preview` | Serve the last frontend build locally after running the build command.                     |
 
 ### Repository formatting
 
@@ -287,9 +288,9 @@ GitHub Actions: manually run **Multi-Platform Build and Release** on a branch to
 **Please read this disclaimer carefully before using this software:**
 
 1. **Independent Project**: This application is an **unofficial, community-developed, open-source utility**. It is **NOT** affiliated with, endorsed by, sponsored by, or certified by **Windscribe Limited**, its parent company, or its subsidiaries.
-2. **"AS IS" & No Warranty**: This software is provided *"as is"* and *"as available"*, without any warranties or guarantees of any kind, whether express, statutory, or implied, including, without limitation, any warranties of merchantability, fitness for a particular purpose, non-infringement, reliability, or uninterrupted operation.
-3. **User Responsibility & Assumption of Risk**: 
-   - Use of this software is entirely at your own discretion and risk. 
+2. **"AS IS" & No Warranty**: This software is provided _"as is"_ and _"as available"_, without any warranties or guarantees of any kind, whether express, statutory, or implied, including, without limitation, any warranties of merchantability, fitness for a particular purpose, non-infringement, reliability, or uninterrupted operation.
+3. **User Responsibility & Assumption of Risk**:
+   - Use of this software is entirely at your own discretion and risk.
    - You are solely responsible for compliance with Windscribe's Terms of Service, Acceptable Use Policies, and all applicable local and international laws and regulations.
    - The authors, contributors, and maintainers of this project accept **no liability or responsibility** for any account bans, suspensions, bandwidth consumption, data overage charges, ISP actions, system freezes, network disconnections, or any direct, indirect, incidental, special, or consequential damages resulting from the use or inability to use this software.
 
