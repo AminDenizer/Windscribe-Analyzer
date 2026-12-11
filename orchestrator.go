@@ -327,10 +327,10 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 			o.mu.Lock()
 			var excelPath string
 			if len(completedResults) > 0 {
-				timestamp := time.Now().Format("2006-01-02_15-04-05")
-				outName := getCachePath(fmt.Sprintf("Windscribe_Results_%s.xlsx", timestamp))
-				if path, err := GenerateExcelReport(completedResults, outName); err == nil {
+				if path, err := GenerateExcelReport(completedResults, ""); err == nil {
 					excelPath = path
+				} else {
+					sendUpdate(EventUpdate{Message: "Excel report failed: " + err.Error()})
 				}
 			}
 			o.completedResults = completedResults
@@ -829,10 +829,10 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 
 			var excelPath string
 			if len(completedResults) > 0 {
-				timestamp := time.Now().Format("2006-01-02_15-04-05")
-				outName := getCachePath(fmt.Sprintf("Windscribe_Results_%s.xlsx", timestamp))
-				if path, err := GenerateExcelReport(completedResults, outName); err == nil {
+				if path, err := GenerateExcelReport(completedResults, ""); err == nil {
 					excelPath = path
+				} else {
+					sendUpdate(EventUpdate{Message: "Excel report failed: " + err.Error()})
 				}
 			}
 
@@ -867,14 +867,14 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 	// Automatic Excel export at end of testing
 	var excelPath string
 	if len(completedResults) > 0 {
-		timestamp := time.Now().Format("2006-01-02_15-04-05")
-		outName := getCachePath(fmt.Sprintf("Windscribe_Results_%s.xlsx", timestamp))
-		if path, err := GenerateExcelReport(completedResults, outName); err == nil {
+		if path, err := GenerateExcelReport(completedResults, ""); err == nil {
 			excelPath = path
 			sendUpdate(EventUpdate{
 				Message: fmt.Sprintf("Excel report generated automatically: %s", filepath.Base(path)),
 				Status:  "Done",
 			})
+		} else {
+			sendUpdate(EventUpdate{Message: "Excel report failed: " + err.Error()})
 		}
 	}
 

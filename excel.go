@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"time"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -228,13 +227,20 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 
 	// Determine output path
 	if exportPath == "" {
-		timestamp := time.Now().Format("2006-01-02_15-04-05")
-		exportPath = filepath.Join(".", fmt.Sprintf("Windscribe_Results_%s.xlsx", timestamp))
+		var err error
+		exportPath, err = automaticReportPath()
+		if err != nil {
+			return "", err
+		}
+	}
+
+	if !filepath.IsAbs(exportPath) {
+		return "", fmt.Errorf("report path must be absolute")
 	}
 
 	// Ensure directory exists
 	dir := filepath.Dir(exportPath)
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, 0700); err != nil {
 		return "", err
 	}
 

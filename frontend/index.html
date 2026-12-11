@@ -543,31 +543,6 @@
         </div>
     </div>
 
-    <!-- Startup Network & Operator Confirmation Modal -->
-    <div id="networkSetupModal" class="dark-modal-backdrop" style="display:none;">
-        <div class="dark-modal" style="width: 430px;">
-            <div class="dark-modal-header" style="background: rgba(56, 139, 253, 0.08);">
-                <span class="dark-modal-title" data-i18n="netSetupTitle">Confirm Current Network</span>
-            </div>
-            <div class="dark-modal-body" style="display:flex; flex-direction:column; gap:12px;">
-                <p style="margin:0; color:#8b949e; font-size:0.8rem;" data-i18n="netSetupSubtitle">Please confirm your active country and ISP/operator so your benchmark logs and reports are categorized accurately.</p>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="modalCountrySelect" data-i18n="networkCountry">Network Country</label>
-                    <select id="modalCountrySelect" class="modern-select"></select>
-                    <input type="text" id="modalCustomCountryInput" class="modern-input" placeholder="Type custom country..." style="display:none; margin-top:6px;">
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="modalIspSelect" data-i18n="networkIsp">Network ISP / Operator</label>
-                    <select id="modalIspSelect" class="modern-select"></select>
-                    <input type="text" id="modalCustomIspInput" class="modern-input" placeholder="Type custom ISP / operator..." style="display:none; margin-top:6px;">
-                </div>
-            </div>
-            <div class="dark-modal-footer">
-                <button type="button" id="btnConfirmNetworkSetup" class="btn primary" style="padding:8px 20px;" data-i18n="netSetupConfirm">Confirm &amp; Continue</button>
-            </div>
-        </div>
-    </div>
-
     <!-- Interactive Spotlight Guided Tour -->
     <div id="tourOverlay" class="tour-overlay" style="display:none;">
         <div id="tourSpotlight" class="tour-spotlight"></div>

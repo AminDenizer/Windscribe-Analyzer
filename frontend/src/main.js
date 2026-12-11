@@ -1,5 +1,36 @@
 import { TRANSLATIONS, countryCodeToFlag } from "./i18n.js";
 
+// Keep legacy WebView storage as a local mirror; the native settings file is authoritative.
+const uiSettings = (() => {
+    let pending = Promise.resolve();
+    let ready = false;
+    const allowed = k => ["ws_network_country", "ws_network_isp", "ws_lang", "ws_custom_cli_enabled", "ws_custom_cli_path", "ws_tour_done", "windscribe_custom_countries"].includes(k) || k.startsWith("windscribe_custom_ops_");
+    const persist = (key, value, remove) => {
+        if (!ready || !allowed(key)) return;
+        pending = pending.then(() => window.go.main.App.SetUISetting(key, value, remove)).catch(err => {
+            console.error("Settings persistence failed:", err);
+            logMsg("Settings persistence failed: " + err, "log-error");
+        });
+    };
+    return {
+        async init() {
+            if (!window.go?.main?.App?.GetUISettings) return;
+            const saved = await window.go.main.App.GetUISettings() || {};
+            // Import the old mirror only if no native settings have been saved yet.
+            const first = Object.keys(saved).length === 0;
+            if (!first) {
+                for (const key of Object.keys(localStorage)) if (allowed(key)) localStorage.removeItem(key);
+                for (const [key, value] of Object.entries(saved)) if (allowed(key)) localStorage.setItem(key, value);
+            }
+            ready = true;
+            if (first) for (const key of Object.keys(localStorage)) if (allowed(key)) persist(key, localStorage.getItem(key), false);
+        },
+        getItem: key => localStorage.getItem(key),
+        setItem(key, value) { localStorage.setItem(key, value); persist(key, String(value), false); },
+        removeItem(key) { localStorage.removeItem(key); persist(key, "", true); }
+    };
+})();
+
 const VALID_PROTOCOLS = {
     "wireguard": [443, 80, 53, 123, 1194, 65142],
     "udp": [443, 80, 53, 123, 1194, 54783],
@@ -51,7 +82,7 @@ const DEFAULT_OPERATORS = {
 
 function getStoredCustomCountries() {
     try {
-        const val = localStorage.getItem("windscribe_custom_countries");
+        const val = uiSettings.getItem("windscribe_custom_countries");
         return val ? JSON.parse(val) : [];
     } catch {
         return [];
@@ -62,13 +93,13 @@ function saveCustomCountry(countryName) {
     const list = getStoredCustomCountries();
     if (!list.includes(countryName)) {
         list.push(countryName);
-        localStorage.setItem("windscribe_custom_countries", JSON.stringify(list));
+        uiSettings.setItem("windscribe_custom_countries", JSON.stringify(list));
     }
 }
 
 function getStoredCustomOperators(country) {
     try {
-        const val = localStorage.getItem(`windscribe_custom_ops_${country}`);
+        const val = uiSettings.getItem(`windscribe_custom_ops_${country}`);
         return val ? JSON.parse(val) : [];
     } catch {
         return [];
@@ -79,14 +110,14 @@ function saveCustomOperator(country, opName) {
     const list = getStoredCustomOperators(country);
     if (!list.includes(opName)) {
         list.push(opName);
-        localStorage.setItem(`windscribe_custom_ops_${country}`, JSON.stringify(list));
+        uiSettings.setItem(`windscribe_custom_ops_${country}`, JSON.stringify(list));
     }
 }
 
-let lastValidCountry = "Iran";
-let lastValidIsp = "MCI";
+let lastValidCountry = "";
+let lastValidIsp = "";
 
-function populateCountrySelect(selectedVal = "Iran") {
+function populateCountrySelect(selectedVal = "") {
     const select = document.getElementById("networkCountry");
     if (!select) return;
 
@@ -97,7 +128,7 @@ function populateCountrySelect(selectedVal = "Iran") {
         if (!allCountries.includes(c)) allCountries.push(c);
     });
 
-    select.innerHTML = "";
+    select.replaceChildren(new Option("—", ""));
     allCountries.forEach(country => {
         const opt = document.createElement("option");
         opt.value = country;
@@ -115,7 +146,7 @@ function populateCountrySelect(selectedVal = "Iran") {
         select.value = selectedVal;
         lastValidCountry = selectedVal;
     } else {
-        select.value = allCountries[0] || "Iran";
+        select.value = "";
         lastValidCountry = select.value;
     }
 }
@@ -131,7 +162,7 @@ function populateIspSelect(country, selectedVal = "") {
         if (!allOps.includes(op)) allOps.push(op);
     });
 
-    select.innerHTML = "";
+    select.replaceChildren(new Option("—", ""));
     allOps.forEach(op => {
         const opt = document.createElement("option");
         opt.value = op;
@@ -149,7 +180,7 @@ function populateIspSelect(country, selectedVal = "") {
         select.value = selectedVal;
         lastValidIsp = selectedVal;
     } else {
-        select.value = allOps[0] || "Other / Direct";
+        select.value = "";
         lastValidIsp = select.value;
     }
 }
@@ -171,8 +202,8 @@ function initCountryAndIspSelectors() {
     const btnCancelIsp = document.getElementById("btnCancelIsp");
 
     // Load initial state
-    populateCountrySelect("Iran");
-    populateIspSelect("Iran", "MCI");
+    populateCountrySelect(uiSettings.getItem("ws_network_country"));
+    populateIspSelect(lastValidCountry, uiSettings.getItem("ws_network_isp"));
 
     if (countrySelect) {
         countrySelect.addEventListener("change", () => {
@@ -185,6 +216,8 @@ function initCountryAndIspSelectors() {
                 lastValidCountry = countrySelect.value;
                 if (customCountryBox) customCountryBox.style.display = "none";
                 populateIspSelect(countrySelect.value);
+                uiSettings.setItem("ws_network_country", lastValidCountry);
+                uiSettings.setItem("ws_network_isp", lastValidIsp);
             }
         });
     }
@@ -204,6 +237,8 @@ function initCountryAndIspSelectors() {
             saveCustomCountry(name);
             populateCountrySelect(name);
             populateIspSelect(name);
+            uiSettings.setItem("ws_network_country", lastValidCountry);
+            uiSettings.setItem("ws_network_isp", lastValidIsp);
             customCountryInput.value = "";
             if (customCountryBox) customCountryBox.style.display = "none";
             logMsg(`Added custom country: ${name}`, "log-success");
@@ -240,6 +275,8 @@ function initCountryAndIspSelectors() {
                 }
             } else {
                 lastValidIsp = ispSelect.value;
+                uiSettings.setItem("ws_network_country", lastValidCountry);
+                uiSettings.setItem("ws_network_isp", lastValidIsp);
                 if (customIspBox) customIspBox.style.display = "none";
             }
         });
@@ -260,6 +297,8 @@ function initCountryAndIspSelectors() {
             const country = countrySelect.value !== "__custom__" ? countrySelect.value : lastValidCountry;
             saveCustomOperator(country, name);
             populateIspSelect(country, name);
+            uiSettings.setItem("ws_network_country", lastValidCountry);
+            uiSettings.setItem("ws_network_isp", lastValidIsp);
             customIspInput.value = "";
             if (customIspBox) customIspBox.style.display = "none";
             logMsg(`Added custom operator for ${country}: ${name}`, "log-success");
@@ -423,7 +462,7 @@ function formatCountdown(sec) {
 function renderCountdownEta(totalTestsOverride = null) {
     const pillEta = document.getElementById("floatingMatrixEta");
     if (!pillEta) return;
-    const lang = localStorage.getItem("ws_lang") || "en";
+    const lang = uiSettings.getItem("ws_lang") || "en";
     const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
     if (isTestRunning) {
         pillEta.textContent = `${t.matrixEst}: ${formatCountdown(remainingEtaSec)}`;
@@ -461,7 +500,7 @@ function syncCountdown(tested, total) {
     if (!isTestRunning) return;
     const pillText = document.getElementById("floatingMatrixText");
     if (pillText) {
-        const lang = localStorage.getItem("ws_lang") || "en";
+        const lang = uiSettings.getItem("ws_lang") || "en";
         const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
         pillText.textContent = `${tested} / ${total} ${t.matrixTests}`;
     }
@@ -487,7 +526,7 @@ function updateFloatingMatrix() {
     if (isTestRunning) return;
     const pillText = document.getElementById("floatingMatrixText");
     if (!pillText) return;
-    const lang = localStorage.getItem("ws_lang") || "en";
+    const lang = uiSettings.getItem("ws_lang") || "en";
     const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
 
     const locsCount = document.querySelectorAll(".cb-location:checked").length;
@@ -503,7 +542,7 @@ function updateFloatingMatrix() {
 }
 
 function updateProtocolDependentGuards() {
-    const lang = localStorage.getItem("ws_lang") || "en";
+    const lang = uiSettings.getItem("ws_lang") || "en";
     const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
     const hasChecked = (proto) => document.querySelectorAll(`.cb-port-${proto}:checked`).length > 0;
     const anyChecked = Object.keys(VALID_PROTOCOLS).some(hasChecked);
@@ -958,6 +997,7 @@ async function fetchLocations(forceOnline = false) {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+    try { await uiSettings.init(); } catch (err) { console.error("Settings load failed", err); }
     initCountryAndIspSelectors();
 
     // Query OS from backend to customize supported protocols (e.g. Linux does not support IKEv2)
@@ -1243,7 +1283,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const ispElem = document.getElementById("networkIsp");
         const countryVal = (countryElem && countryElem.value !== "__custom__") ? countryElem.value : lastValidCountry;
         const ispName = (ispElem && ispElem.value !== "__custom__") ? ispElem.value : lastValidIsp;
-        const ispVal = countryVal ? `${countryVal} - ${ispName}` : ispName;
+        const ispVal = [countryVal, ispName].filter(Boolean).join(" - ");
 
         const masterInjectionElem = document.getElementById("masterInjection");
         const protocolTweaksModeElem = document.getElementById("protocolTweaksMode");
@@ -1423,23 +1463,27 @@ document.addEventListener("DOMContentLoaded", async () => {
         window.go.main.App.StopTest();
     });
 
+    // Both existing Excel buttons save and open the current session report.
+    async function saveAndOpenExcel() {
+        if (!lastExcelPath) return;
+        try {
+            await window.go.main.App.OpenExcelFile(lastExcelPath);
+        } catch (err) {
+            logMsg("Excel report failed: " + err, "log-error");
+        }
+    }
+
     // Open Excel Button in Header
     if (btnExportExcel) {
         btnExportExcel.addEventListener("click", () => {
-            if (lastExcelPath) {
-                logMsg(`Opening Excel report: ${lastExcelPath.split(/[\/\\]/).pop()}`, "log-info");
-                window.go.main.App.OpenExcelFile(lastExcelPath);
-            }
+            saveAndOpenExcel();
         });
     }
 
     // Open Excel Button inside toast
     if (btnOpenExcel) {
         btnOpenExcel.addEventListener("click", () => {
-            if (lastExcelPath) {
-                logMsg(`Opening Excel report: ${lastExcelPath.split(/[\/\\]/).pop()}`, "log-info");
-                window.go.main.App.OpenExcelFile(lastExcelPath);
-            }
+            saveAndOpenExcel();
             hideExcelToast();
         });
     }
@@ -1585,7 +1629,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     function applyLanguage(langCode) {
         const lang = TRANSLATIONS[langCode] ? langCode : "en";
         const dict = TRANSLATIONS[lang];
-        localStorage.setItem("ws_lang", lang);
+        uiSettings.setItem("ws_lang", lang);
         document.documentElement.dir = dict.dir;
         document.documentElement.lang = lang;
 
@@ -1626,18 +1670,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         useCustomCliPath.addEventListener("change", syncCustomCliBox);
     }
 
-    const savedCliEnabled = localStorage.getItem("ws_custom_cli_enabled") === "true";
-    const savedCliPath = localStorage.getItem("ws_custom_cli_path") || "";
+    const savedCliEnabled = uiSettings.getItem("ws_custom_cli_enabled") === "true";
+    const savedCliPath = uiSettings.getItem("ws_custom_cli_path") || "";
     if (savedCliEnabled && savedCliPath && window.go?.main?.App?.SetCustomCLIPath) {
         window.go.main.App.SetCustomCLIPath(savedCliPath);
     }
 
     if (btnOpenSettings && settingsModal) {
         btnOpenSettings.addEventListener("click", async () => {
-            const enabled = localStorage.getItem("ws_custom_cli_enabled") === "true";
+            const enabled = uiSettings.getItem("ws_custom_cli_enabled") === "true";
             if (useCustomCliPath) useCustomCliPath.checked = enabled;
             if (settingsCliPath) {
-                let currentPath = localStorage.getItem("ws_custom_cli_path") || "";
+                let currentPath = uiSettings.getItem("ws_custom_cli_path") || "";
                 if (!currentPath && window.go?.main?.App?.GetCustomCLIPath) {
                     currentPath = await window.go.main.App.GetCustomCLIPath();
                 }
@@ -1656,12 +1700,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (settingsSaveBtn) {
         settingsSaveBtn.addEventListener("click", async () => {
             const enabled = useCustomCliPath ? useCustomCliPath.checked : false;
-            localStorage.setItem("ws_custom_cli_enabled", enabled ? "true" : "false");
+            uiSettings.setItem("ws_custom_cli_enabled", enabled ? "true" : "false");
             const val = (enabled && settingsCliPath) ? settingsCliPath.value.trim() : "";
             if (enabled) {
-                localStorage.setItem("ws_custom_cli_path", val);
+                uiSettings.setItem("ws_custom_cli_path", val);
             } else {
-                localStorage.removeItem("ws_custom_cli_path");
+                uiSettings.removeItem("ws_custom_cli_path");
             }
             if (window.go?.main?.App?.SetCustomCLIPath) {
                 const resolved = await window.go.main.App.SetCustomCLIPath(val);
@@ -1673,8 +1717,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (settingsResetBtn) {
         settingsResetBtn.addEventListener("click", async () => {
             if (useCustomCliPath) useCustomCliPath.checked = false;
-            localStorage.setItem("ws_custom_cli_enabled", "false");
-            localStorage.removeItem("ws_custom_cli_path");
+            uiSettings.setItem("ws_custom_cli_enabled", "false");
+            uiSettings.removeItem("ws_custom_cli_path");
             syncCustomCliBox();
             if (window.go?.main?.App?.SetCustomCLIPath) {
                 const resolved = await window.go.main.App.SetCustomCLIPath("");
@@ -1687,111 +1731,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Language Selector, Startup Network Prompt, Environment Check & Guided Tour
     const onboardingModal = document.getElementById("onboardingLangModal");
     const btnOpenLang = document.getElementById("btnOpenLang");
-    const networkSetupModal = document.getElementById("networkSetupModal");
-    const modalCountrySelect = document.getElementById("modalCountrySelect");
-    const modalIspSelect = document.getElementById("modalIspSelect");
-    const modalCustomCountryInput = document.getElementById("modalCustomCountryInput");
-    const modalCustomIspInput = document.getElementById("modalCustomIspInput");
-    const btnConfirmNetworkSetup = document.getElementById("btnConfirmNetworkSetup");
-
-    function populateModalNetworkDropdowns() {
-        if (!modalCountrySelect || !modalIspSelect) return;
-        const defaultCountries = ["Iran", "Russia", "China", "Other / Global"];
-        const allCountries = [...defaultCountries];
-        getStoredCustomCountries().forEach(c => { if (!allCountries.includes(c)) allCountries.push(c); });
-
-        modalCountrySelect.innerHTML = "";
-        allCountries.forEach(c => {
-            const opt = document.createElement("option");
-            opt.value = c;
-            opt.textContent = c;
-            modalCountrySelect.appendChild(opt);
-        });
-        const custCOpt = document.createElement("option");
-        custCOpt.value = "__custom__";
-        custCOpt.textContent = "+ Custom Country...";
-        modalCountrySelect.appendChild(custCOpt);
-
-        const sidebarCountry = document.getElementById("networkCountry")?.value;
-        if (sidebarCountry && allCountries.includes(sidebarCountry)) {
-            modalCountrySelect.value = sidebarCountry;
-        }
-
-        const fillModalIsps = (country) => {
-            const defs = DEFAULT_OPERATORS[country] || ["Other / Direct"];
-            const allOps = [...defs];
-            getStoredCustomOperators(country).forEach(o => { if (!allOps.includes(o)) allOps.push(o); });
-            modalIspSelect.innerHTML = "";
-            allOps.forEach(op => {
-                const opt = document.createElement("option");
-                opt.value = op;
-                opt.textContent = op;
-                modalIspSelect.appendChild(opt);
-            });
-            const custOpOpt = document.createElement("option");
-            custOpOpt.value = "__custom__";
-            custOpOpt.textContent = "+ Custom ISP / Operator...";
-            modalIspSelect.appendChild(custOpOpt);
-            if (modalCustomIspInput) modalCustomIspInput.style.display = "none";
-        };
-
-        fillModalIsps(modalCountrySelect.value);
-        modalCountrySelect.onchange = () => {
-            if (modalCountrySelect.value === "__custom__") {
-                if (modalCustomCountryInput) modalCustomCountryInput.style.display = "block";
-                fillModalIsps("Other / Global");
-            } else {
-                if (modalCustomCountryInput) modalCustomCountryInput.style.display = "none";
-                fillModalIsps(modalCountrySelect.value);
-            }
-        };
-        modalIspSelect.onchange = () => {
-            if (modalCustomIspInput) {
-                modalCustomIspInput.style.display = modalIspSelect.value === "__custom__" ? "block" : "none";
-            }
-        };
-    }
-
-    function openNetworkSetupModal() {
-        if (!networkSetupModal) return;
-        populateModalNetworkDropdowns();
-        networkSetupModal.style.display = "flex";
-    }
-
-    if (btnConfirmNetworkSetup && networkSetupModal) {
-        btnConfirmNetworkSetup.addEventListener("click", () => {
-            let chosenCountry = modalCountrySelect?.value || "Iran";
-            if (chosenCountry === "__custom__") {
-                const typed = modalCustomCountryInput?.value.trim();
-                if (!typed) {
-                    showErrorModal("Country Required", "Please enter your country name.");
-                    return;
-                }
-                saveCustomCountry(typed);
-                chosenCountry = typed;
-            }
-            let chosenIsp = modalIspSelect?.value || "";
-            if (chosenIsp === "__custom__") {
-                const typedOp = modalCustomIspInput?.value.trim();
-                if (!typedOp) {
-                    showErrorModal("Operator Required", "Please enter your ISP / operator name.");
-                    return;
-                }
-                saveCustomOperator(chosenCountry, typedOp);
-                chosenIsp = typedOp;
-            }
-            populateCountrySelect(chosenCountry);
-            populateIspSelect(chosenCountry, chosenIsp);
-            lastValidCountry = chosenCountry;
-            lastValidIsp = chosenIsp;
-            networkSetupModal.style.display = "none";
-
-            if (!localStorage.getItem("ws_tour_done")) {
-                startGuidedTour();
-            }
-        });
-    }
-
     // Interactive Spotlight Guided Tour
     const tourOverlay = document.getElementById("tourOverlay");
     const tourSpotlight = document.getElementById("tourSpotlight");
@@ -1849,7 +1788,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function renderTourStep() {
         if (!tourOverlay || !tourSpotlight || !tourTooltip) return;
-        const lang = localStorage.getItem("ws_lang") || "en";
+        const lang = uiSettings.getItem("ws_lang") || "en";
         const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
         const steps = dict.tourSteps || TRANSLATIONS.en.tourSteps;
         if (!steps || steps.length === 0) return;
@@ -1892,7 +1831,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             tourResizeObserver = null;
         }
         if (tourOverlay) tourOverlay.style.display = "none";
-        if (markDone) localStorage.setItem("ws_tour_done", "true");
+        if (markDone) uiSettings.setItem("ws_tour_done", "true");
     }
 
     if (btnTourPrev) btnTourPrev.addEventListener("click", () => { currentTourIdx--; renderTourStep(); });
@@ -1902,7 +1841,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const sidebarScrollEl = document.querySelector(".sidebar-scroll-body");
     const syncTourOnScrollOrResize = () => {
         if (!tourOverlay || tourOverlay.style.display !== "block") return;
-        const lang = localStorage.getItem("ws_lang") || "en";
+        const lang = uiSettings.getItem("ws_lang") || "en";
         const steps = (TRANSLATIONS[lang] || TRANSLATIONS.en).tourSteps;
         const step = steps && steps[currentTourIdx];
         if (step) {
@@ -1931,14 +1870,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (onboardingModal) {
         onboardingModal.querySelectorAll(".lang-choice-btn").forEach(btn => {
             btn.addEventListener("click", () => {
-                const isFirstRun = !localStorage.getItem("ws_lang");
+                const isFirstRun = !uiSettings.getItem("ws_lang");
                 applyLanguage(btn.dataset.lang || "en");
                 onboardingModal.style.display = "none";
-                if (isFirstRun) openNetworkSetupModal();
+                if (isFirstRun) startGuidedTour();
             });
         });
         onboardingModal.addEventListener("click", (e) => {
-            if (e.target === onboardingModal && localStorage.getItem("ws_lang")) {
+            if (e.target === onboardingModal && uiSettings.getItem("ws_lang")) {
                 onboardingModal.style.display = "none";
             }
         });
@@ -1948,12 +1887,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             onboardingModal.style.display = "flex";
         });
     }
-    const savedLang = localStorage.getItem("ws_lang");
+    const savedLang = uiSettings.getItem("ws_lang");
     if (!savedLang && onboardingModal) {
         onboardingModal.style.display = "flex";
     } else {
         applyLanguage(savedLang || "en");
-        openNetworkSetupModal();
     }
     runStartupEnvCheck();
 
@@ -1970,7 +1908,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     function renderShareContent() {
         if (!sharePreviewCanvas || !shareTextArea) return;
         const rows = getSortedVerifiedNodes().slice(0, 14);
-        const activeIsp = rows[0]?.isp || `${lastValidCountry} - ${lastValidIsp}`;
+        const activeIsp = rows[0]?.isp || "—";
         const lines = [
             "Windscribe Analyzer — Verified Nodes",
             `Network: ${activeIsp}`,
@@ -2078,11 +2016,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
     if (btnDownloadShareImg && sharePreviewCanvas) {
-        btnDownloadShareImg.addEventListener("click", () => {
-            const link = document.createElement("a");
-            link.download = `windscribe-verified-nodes-${Date.now()}.png`;
-            link.href = sharePreviewCanvas.toDataURL("image/png");
-            link.click();
+        btnDownloadShareImg.addEventListener("click", async () => {
+            btnDownloadShareImg.disabled = true;
+            try {
+                const path = await window.go.main.App.SaveVerifiedNodesPNG(sharePreviewCanvas.toDataURL("image/png"));
+                if (path) logMsg("Saved PNG: " + path, "log-info");
+            } catch (err) {
+                logMsg("PNG export failed: " + err, "log-error");
+            } finally {
+                btnDownloadShareImg.disabled = false;
+            }
         });
     }
 });

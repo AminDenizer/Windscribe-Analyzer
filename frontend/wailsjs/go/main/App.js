@@ -30,6 +30,10 @@ export function GetOS() {
   return window['go']['main']['App']['GetOS']();
 }
 
+export function GetUISettings() {
+  return window['go']['main']['App']['GetUISettings']();
+}
+
 export function OpenExcelFile(arg1) {
   return window['go']['main']['App']['OpenExcelFile'](arg1);
 }
@@ -46,8 +50,16 @@ export function RefreshLocations() {
   return window['go']['main']['App']['RefreshLocations']();
 }
 
+export function SaveVerifiedNodesPNG(arg1) {
+  return window['go']['main']['App']['SaveVerifiedNodesPNG'](arg1);
+}
+
 export function SetCustomCLIPath(arg1) {
   return window['go']['main']['App']['SetCustomCLIPath'](arg1);
+}
+
+export function SetUISetting(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SetUISetting'](arg1, arg2, arg3);
 }
 
 export function StartTest(arg1) {
