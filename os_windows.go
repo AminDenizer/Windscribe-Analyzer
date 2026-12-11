@@ -19,6 +19,7 @@ import (
 	"unicode/utf16"
 	"unsafe"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -45,9 +46,15 @@ func prepareCmd(cmd *exec.Cmd) {
 }
 
 func openFileInOS(filePath string) error {
-	cmd := exec.Command("cmd.exe", "/c", "start", "", filePath)
-	prepareCmd(cmd)
-	return cmd.Start()
+	file, err := windows.UTF16PtrFromString(filePath)
+	if err != nil {
+		return err
+	}
+	verb, err := windows.UTF16PtrFromString("open")
+	if err != nil {
+		return err
+	}
+	return windows.ShellExecute(0, verb, file, nil, nil, windows.SW_SHOWNORMAL)
 }
 
 func killPlatformVPNHelpers() {
