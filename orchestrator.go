@@ -483,6 +483,8 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 			maxStabilizeTime := time.Duration(maxSec) * time.Second
 			isStable := false
 			var lastTotalDiff uint64
+			var trafficMeasured, disconnected bool
+			var exitCheckErr error
 
 			// Launch background payload downloader to stimulate real packet flow through the adapter
 			probeCtx, cancelProbe := context.WithCancel(ctx)
@@ -542,6 +544,7 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 				if errStatus == nil {
 					upperStatus := strings.ToUpper(statusOut)
 					if strings.Contains(upperStatus, "DISCONNECTED") && !strings.Contains(upperStatus, "DISCONNECTING") {
+						disconnected = true
 						break
 					}
 				}
@@ -564,7 +567,10 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 					outDiff = curOut - initialOut
 				}
 				totalDiff := inDiff + outDiff
-				lastTotalDiff = totalDiff
+				if isUp {
+					lastTotalDiff = totalDiff
+					trafficMeasured = true
+				}
 
 				formatTransferred := func(b uint64) string {
 					if unit == "MB" || b >= 1024*1024 {
@@ -591,7 +597,9 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 					if expectedCode == "" {
 						expectedCode = countryNameToCode[task.Country]
 					}
-					if ok, _, _ := verifyTunnelDestination(ctx, expectedCode); ok {
+					ok, _, err := verifyTunnelDestination(ctx, expectedCode)
+					exitCheckErr = err
+					if ok {
 						isStable = true
 						cancelProbe()
 						break
@@ -602,15 +610,29 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 
 			// If adapter didn't reach threshold within window or connection dropped:
 			if !isStable || !o.worker.IsConnected(ctx) {
-				task.Status = "FLAPPING"
+				task.Status = "UNVERIFIED"
+				reason := "adapter traffic counters unavailable; exit location unverified"
+				switch {
+				case ctx.Err() != nil:
+					reason = "verification interrupted"
+				case disconnected:
+					task.Status = "FLAPPING"
+					reason = "Windscribe reported a disconnect during verification"
+				case isStable:
+					reason = "Windscribe no longer reports an active connection"
+				case trafficMeasured:
+					reason = fmt.Sprintf("measured %.1f KB of adapter traffic (target %s)", float64(lastTotalDiff)/1024, targetLabel)
+				case exitCheckErr != nil:
+					reason += ": " + exitCheckErr.Error()
+				}
 				o.db.RecordResult(task)
 				completedResults = append(completedResults, task)
 				o.mu.Lock()
 				o.completedResults = completedResults
 				o.mu.Unlock()
 				sendUpdate(EventUpdate{
-					Message:     fmt.Sprintf("Tunnel stalled on %s (%s:%d): transferred %.1f KB (< %s) within %ds. Disconnecting cleanly.", targetLoc, task.Protocol, task.Port, float64(lastTotalDiff)/1024, targetLabel, maxSec),
-					Status:      "Flapping",
+					Message:     fmt.Sprintf("Connection verification failed on %s (%s:%d): %s.", targetLoc, task.Protocol, task.Port, reason),
+					Status:      task.Status,
 					TestedCount: len(completedResults),
 					TotalCount:  o.totalTasks,
 				})
@@ -883,13 +905,32 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 	}
 
 	sendUpdate(EventUpdate{
-		Message:     "All queued tests completed successfully!",
+		Message:     summarizeResults(completedResults),
 		Status:      "Done",
 		CanResume:   false,
 		TestedCount: len(completedResults),
 		TotalCount:  o.totalTasks,
 		ExcelPath:   excelPath,
 	})
+}
+
+func summarizeResults(results []TestResult) string {
+	counts := make(map[string]int)
+	for _, result := range results {
+		counts[result.Status]++
+	}
+	var parts []string
+	for _, outcome := range []struct{ status, label string }{
+		{"SUCCESS", "verified"}, {"UNVERIFIED", "unverified"}, {"TIMEOUT", "timed out"}, {"FLAPPING", "disconnected"}, {"ROUTING_LEAK", "route verification failed"}, {"CLI_ERROR", "CLI errors"},
+	} {
+		if n := counts[outcome.status]; n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", n, outcome.label))
+		}
+	}
+	if len(parts) == 0 {
+		return fmt.Sprintf("%d tests completed.", len(results))
+	}
+	return fmt.Sprintf("%d tests completed: %s.", len(results), strings.Join(parts, ", "))
 }
 
 func (o *Orchestrator) Stop() {

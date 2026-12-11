@@ -122,6 +122,9 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 				grade = "🟠 Poor"
 				rowStyle = yellowRowStyle
 			}
+		} else if r.Status == "UNVERIFIED" {
+			grade = "Unverified"
+			rowStyle = yellowRowStyle
 		} else {
 			grade = "🔴 Failed / Timeout"
 			rowStyle = redRowStyle
@@ -163,6 +166,12 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 			amneziaStr = "None"
 		}
 
+		var ping, jitter, download, upload interface{}
+		if r.Status == "SUCCESS" {
+			ping, jitter = fmt.Sprintf("%.0f", r.Ping), fmt.Sprintf("%.0f", r.Jitter)
+			download, upload = fmt.Sprintf("%.2f", r.Download), fmt.Sprintf("%.2f", r.Upload)
+		}
+
 		vals := []interface{}{
 			rowIdx + 1,
 			r.Timestamp,
@@ -175,10 +184,7 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 			r.Port,
 			fmt.Sprintf("%.2f", r.Duration),
 			r.Status,
-			fmt.Sprintf("%.0f", r.Ping),
-			fmt.Sprintf("%.0f", r.Jitter),
-			fmt.Sprintf("%.2f", r.Download),
-			fmt.Sprintf("%.2f", r.Upload),
+			ping, jitter, download, upload,
 			tweaksStr,
 			amneziaStr,
 			r.ServerRouting,
