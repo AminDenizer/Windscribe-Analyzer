@@ -151,6 +151,20 @@ winget install AminDenizer.WindscribeUltraAnalyzer
 
 ---
 
+## 📂 داده‌های محلی و گزارش‌ها
+
+| داده | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| دیتابیس SQLite | `~/Library/Application Support/Windscribe Analyzer` | `%LOCALAPPDATA%/Windscribe Analyzer` | `$XDG_DATA_HOME/windscribe-analyzer` (پیش‌فرض `~/.local/share`) |
+| تنظیمات رابط کاربری (`settings.json`) | همان مسیر دیتابیس | `%APPDATA%/Windscribe Analyzer` | `$XDG_CONFIG_HOME/windscribe-analyzer` (پیش‌فرض `~/.config`) |
+| کش (Cache) | `~/Library/Caches/Windscribe Analyzer` | `%LOCALAPPDATA%/Windscribe Analyzer/Cache` | `$XDG_CACHE_HOME/windscribe-analyzer` (پیش‌فرض `~/.cache`) |
+| گزارش‌های موقت جلسه | پوشه `Reports` داخل Cache | پوشه `Reports` داخل Cache | پوشه `Reports` داخل Cache |
+| گزارش‌های ذخیره‌شده اکسل | مسیر انتخابی کاربر (پیشنهاد: Documents) | مسیر انتخابی کاربر (پیشنهاد: Documents) | مسیر انتخابی کاربر (پیشنهاد: Documents) |
+
+با دکمه **Open Excel** یا **Open File** در اعلان، می‌توانید محل ذخیره فایل اکسل جلسه را انتخاب و نسخه ذخیره‌شده را باز کنید. نام پیش‌فرض `Windscribe_Results_YYYY-MM-DD_HH-MM-SS.xlsx` است. در صورت لغو (Cancel)، گزارش فقط در Cache می‌ماند و فایل‌های موجود بازنویسی نمی‌شوند.
+
+---
+
 ## 📖 مراحل انجام تست
 
 ۱. **کشور و اپراتور** اینترنت خود را انتخاب کنید (مثلاً ایران - همراه اول).
@@ -160,6 +174,49 @@ winget install AminDenizer.WindscribeUltraAnalyzer
 ۵. روی دکمه **START ANALYZING** کلیک کنید.
 ۶. روند تست زنده را مشاهده کنید و در صورت نیاز با زدن **STOP** آن را متوقف و سپس **CONTINUE** کنید.
 ۷. در پایان فایل اکسل گزارش را با زدن دکمه اکسل باز کرده و وضعیت سرورها را مشاهده کنید.
+
+---
+
+## 📊 ساختار گزارش اکسل
+
+فایل‌های خروجی شامل اندازه‌گیری‌های جلسه و تنظیمات انتخاب‌شده هستند:
+
+- **ستون‌ها**: Timestamp, Country, ISP / Operator, Location, Protocol, Port, SNI Domain, Amnezia Config, Server Routing, Large TLS, Connect Time (s), Ping (ms), Jitter (ms), Download (Mbps), Upload (Mbps), Status.
+- **وضعیت‌های اتصال**: `SUCCESS` یعنی اتصال تاییدشده. `UNVERIFIED` یعنی پس از برقراری تونل، تایید نهایی کامل نشده. `TIMEOUT` یعنی زمان اتصال به پایان رسیده. برای اتصال‌های ناموفق، سلول‌های پینگ، جیتر، دانلود و آپلود خالی می‌مانند.
+- **رنگ‌بندی خودکار**: ردیف‌ها بر اساس تاخیر و سرعت با رنگ‌های سبز، زرد و قرمز مشخص می‌شوند.
+
+---
+
+## 🛠️ بیلد از سورس
+
+### پیش‌نیازهای نسخه پین‌شده
+- Go **1.26.11**، Wails CLI **v2.13.0**، Node.js **24.17.0**
+- macOS: Xcode Command Line Tools؛ ویندوز (نصاب): NSIS؛ لینوکس: `build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev`
+
+```bash
+git clone https://github.com/AminDenizer/Windscribe-Analyzer.git
+cd Windscribe-Analyzer
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0
+go mod download && go mod verify
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
+
+- اجرای تست‌ها: `go test ./...` (در لینوکس با WebKitGTK 4.1: `go test -tags webkit2_41 ./...`)
+- بیلد ویندوز: `wails build -clean -platform windows/amd64 -nsis`
+- بیلد مک: `wails build -platform darwin/arm64`
+- بیلد لینوکس: `wails build -clean -platform linux/amd64 -tags webkit2_41`
+
+---
+
+## ❓ سوالات متداول (FAQ)
+
+- **ابزار چگونه با Windscribe ارتباط برقرار می‌کند؟**  
+  از طریق اجرای CLI رسمی در پس‌زمینه (`windscribe-cli` در مک و لینوکس، و `windscribe-cli.exe` در ویندوز).
+- **چرا Custom SNI فقط برای Stealth و WStunnel فعال است؟**  
+  تکنیک SNI Domain Fronting مخصوص پروتکل‌های مبتنی بر TLS (یعنی Stealth و WStunnel) است.
+- **آیا نیاز به دسترسی ادمین (Administrator) دارد؟**  
+  در حالت عادی خیر؛ اما اگر درایور TAP/Wintun ویندوز روی سیستم شما دسترسی بخواهد، برنامه را با Run as Administrator اجرا کنید.
 
 ---
 

@@ -149,6 +149,20 @@ winget install AminDenizer.WindscribeUltraAnalyzer
 
 ---
 
+## 📂 Локальные данные и отчёты
+
+| Данные | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| База данных SQLite | `~/Library/Application Support/Windscribe Analyzer` | `%LOCALAPPDATA%/Windscribe Analyzer` | `$XDG_DATA_HOME/windscribe-analyzer` (по умолчанию `~/.local/share`) |
+| Настройки UI (`settings.json`) | там же, где база данных | `%APPDATA%/Windscribe Analyzer` | `$XDG_CONFIG_HOME/windscribe-analyzer` (по умолчанию `~/.config`) |
+| Кэш (Cache) | `~/Library/Caches/Windscribe Analyzer` | `%LOCALAPPDATA%/Windscribe Analyzer/Cache` | `$XDG_CACHE_HOME/windscribe-analyzer` (по умолчанию `~/.cache`) |
+| Временные отчёты сессии | `Reports` внутри Cache | `Reports` внутри Cache | `Reports` внутри Cache |
+| Сохранённые отчёты Excel | Путь пользователя (рекомендуется Documents) | Путь пользователя (рекомендуется Documents) | Путь пользователя (рекомендуется Documents) |
+
+Используйте кнопку **Open Excel** или **Open File** в уведомлении, чтобы выбрать папку для сохранения отчёта сессии и открыть сохранённую копию. Имя по умолчанию: `Windscribe_Results_YYYY-MM-DD_HH-MM-SS.xlsx`. При отмене отчёт остаётся только в Cache, а существующие файлы не перезаписываются.
+
+---
+
 ## 📖 Порядок использования
 
 1. **Выберите страну и провайдера** (например, Россия — Ростелеком или МТС).
@@ -158,6 +172,49 @@ winget install AminDenizer.WindscribeUltraAnalyzer
 5. Нажмите кнопку **START ANALYZING**.
 6. Следите за процессом в онлайн-дашборде (в любой момент можно нажать **STOP**, а затем **CONTINUE**).
 7. По окончании откройте сгенерированный Excel-файл и выберите наиболее быстрые и стабильные серверы.
+
+---
+
+## 📊 Структура отчёта Excel
+
+Экспортируемые файлы содержат результаты замеров и выбранные настройки:
+
+- **Столбцы**: Timestamp, Country, ISP / Operator, Location, Protocol, Port, SNI Domain, Amnezia Config, Server Routing, Large TLS, Connect Time (s), Ping (ms), Jitter (ms), Download (Mbps), Upload (Mbps), Status.
+- **Статусы подключения**: `SUCCESS` — подтверждённое подключение; `UNVERIFIED` — туннель установлен, но проверка не завершилась успешно; `TIMEOUT` — истекло время ожидания. Для неуспешных подключений ячейки пинга, джиттера, загрузки и отдачи остаются пустыми.
+- **Цветовая подсветка**: строки выделяются зелёным, жёлтым и красным цветами в зависимости от задержки и скорости.
+
+---
+
+## 🛠️ Сборка из исходного кода
+
+### Зафиксированные версии инструментов
+- Go **1.26.11**, Wails CLI **v2.13.0**, Node.js **24.17.0**
+- macOS: Xcode Command Line Tools; установщик Windows: NSIS; Linux: `build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev`
+
+```bash
+git clone https://github.com/AminDenizer/Windscribe-Analyzer.git
+cd Windscribe-Analyzer
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0
+go mod download && go mod verify
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
+
+- Запуск тестов: `go test ./...` (на Linux с WebKitGTK 4.1: `go test -tags webkit2_41 ./...`)
+- Сборка Windows: `wails build -clean -platform windows/amd64 -nsis`
+- Сборка macOS: `wails build -platform darwin/arm64`
+- Сборка Linux: `wails build -clean -platform linux/amd64 -tags webkit2_41`
+
+---
+
+## ❓ Частые вопросы (FAQ)
+
+- **Как программа взаимодействует с Windscribe?**  
+  Она запускает официальный CLI в фоновых процессах (`windscribe-cli` на macOS и Linux, `windscribe-cli.exe` на Windows).
+- **Почему Custom SNI доступен только для Stealth и WStunnel?**  
+  Подмена SNI (Domain Fronting) работает только в протоколах с TLS-обёрткой (Stealth и WStunnel).
+- **Нужны ли права администратора?**  
+  Обычно нет. Если драйвер TAP/Wintun на Windows требует повышенных прав, запустите программу от имени администратора.
 
 ---
 
