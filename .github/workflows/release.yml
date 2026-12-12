@@ -173,9 +173,9 @@ jobs:
           BIN="$APP/Contents/MacOS/windscribe-ultra-tester"
           file "$BIN"
           case '${{ matrix.arch }}' in
-            amd64) lipo -verify_arch x86_64 "$BIN" ;;
-            arm64) lipo -verify_arch arm64 "$BIN" ;;
-            universal) lipo -verify_arch arm64 x86_64 "$BIN" ;;
+            amd64) lipo "$BIN" -verify_arch x86_64 ;;
+            arm64) lipo "$BIN" -verify_arch arm64 ;;
+            universal) lipo "$BIN" -verify_arch arm64 x86_64 ;;
           esac
           codesign --verify --deep --strict "$APP"
           STAGE=$(mktemp -d)
