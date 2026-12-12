@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	goRuntime "runtime"
 	"strings"
 	"sync"
 	"time"
-	goRuntime "runtime"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -62,6 +62,8 @@ type App struct {
 	orchestrator      *Orchestrator
 	pendingOnlineSync bool
 	syncMu            sync.Mutex
+	settingsMu        sync.Mutex
+	paths             storagePaths
 }
 
 // NewApp creates a new App application struct
@@ -74,14 +76,6 @@ func NewApp() *App {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 
-	// Init DB
-	dbPath := getCachePath("windscribe_results.db")
-	db, err := NewDatabaseManager(dbPath)
-	if err != nil {
-		fmt.Println("DB Init Error:", err)
-	}
-	a.db = db
-
 	// Init Worker
 	a.worker = NewWindscribeWorker()
 
@@ -93,7 +87,7 @@ func (a *App) startup(ctx context.Context) {
 		a.db.SanitizeLegacyRecords(locs)
 	}
 
-	// Ensure local cache files exist beside the app on first run and attempt background refresh
+	// Ensure user cache files exist on first run and attempt background refresh
 	go func() {
 		_, _ = a.fetchLocations(false)
 		_, _ = a.fetchAmneziaConfigs(false)
@@ -141,13 +135,6 @@ func getContinent(code string) string {
 	}
 }
 
-func getCachePath(filename string) string {
-	if ex, err := os.Executable(); err == nil {
-		return filepath.Join(filepath.Dir(ex), filename)
-	}
-	return filepath.Join(".", filename)
-}
-
 // GetAllLocations fetches available locations from live API or cached file
 func (a *App) GetAllLocations() ([]LocationData, error) {
 	return a.fetchLocations(false)
@@ -167,7 +154,7 @@ func (a *App) RefreshLocations() ([]LocationData, error) {
 }
 
 func (a *App) fetchLocations(forceOnline bool) ([]LocationData, error) {
-	cachePath := getCachePath("cached_locations.json")
+	cachePath := filepath.Join(a.paths.Cache, "cached_locations.json")
 
 	// 1. If not forcing online, try reading cache first if it exists
 	if !forceOnline {
@@ -213,7 +200,9 @@ func (a *App) fetchLocations(forceOnline bool) ([]LocationData, error) {
 				}
 				if len(locs) > 0 {
 					if data, err := json.MarshalIndent(locs, "", "  "); err == nil {
-						_ = os.WriteFile(cachePath, data, 0644)
+						if err := writeAppJSON(cachePath, data); err != nil {
+							fmt.Println("Cache write:", err)
+						}
 					}
 					return locs, nil
 				}
@@ -258,14 +247,16 @@ func (a *App) RefreshAmneziaConfigs() ([]AmneziaConfigItem, error) {
 }
 
 func (a *App) fetchAmneziaConfigs(forceOnline bool) ([]AmneziaConfigItem, error) {
-	cachePath := getCachePath("cached_amnezia_configs.json")
+	cachePath := filepath.Join(a.paths.Cache, "cached_amnezia_configs.json")
 
 	// 1. Always attempt to fetch live presets directly from local Windscribe CLI first
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	if presets, err := a.worker.GetAmneziaPresets(ctx); err == nil && len(presets) > 0 {
 		if data, err := json.MarshalIndent(presets, "", "  "); err == nil {
-			_ = os.WriteFile(cachePath, data, 0644)
+			if err := writeAppJSON(cachePath, data); err != nil {
+				fmt.Println("Cache write:", err)
+			}
 		}
 		return presets, nil
 	}
@@ -280,7 +271,9 @@ func (a *App) fetchAmneziaConfigs(forceOnline bool) ([]AmneziaConfigItem, error)
 
 	// 3. Fallback to defaults
 	if data, err := json.MarshalIndent(defaultAmneziaConfigs, "", "  "); err == nil {
-		_ = os.WriteFile(cachePath, data, 0644)
+		if err := writeAppJSON(cachePath, data); err != nil {
+			fmt.Println("Cache write:", err)
+		}
 	}
 
 	return defaultAmneziaConfigs, nil
@@ -319,9 +312,11 @@ func (a *App) UpdateOnlineResources() {
 				}
 				if len(locs) > 0 {
 					a.pendingOnlineSync = false
-					cachePath := getCachePath("cached_locations.json")
+					cachePath := filepath.Join(a.paths.Cache, "cached_locations.json")
 					if data, err := json.MarshalIndent(locs, "", "  "); err == nil {
-						_ = os.WriteFile(cachePath, data, 0644)
+						if err := writeAppJSON(cachePath, data); err != nil {
+							fmt.Println("Cache write:", err)
+						}
 					}
 					if a.ctx != nil {
 						runtime.EventsEmit(a.ctx, "locations_updated", locs)
@@ -335,9 +330,11 @@ func (a *App) UpdateOnlineResources() {
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 	defer cancel()
 	if presets, err := a.worker.GetAmneziaPresets(ctx); err == nil && len(presets) > 0 {
-		cachePath := getCachePath("cached_amnezia_configs.json")
+		cachePath := filepath.Join(a.paths.Cache, "cached_amnezia_configs.json")
 		if data, err := json.MarshalIndent(presets, "", "  "); err == nil {
-			_ = os.WriteFile(cachePath, data, 0644)
+			if err := writeAppJSON(cachePath, data); err != nil {
+				fmt.Println("Cache write:", err)
+			}
 		}
 		if a.ctx != nil {
 			runtime.EventsEmit(a.ctx, "amnezia_updated", presets)
@@ -357,14 +354,66 @@ func (a *App) ExportExcelReport() (string, error) {
 		return "", fmt.Errorf("no test results recorded in database yet")
 	}
 
-	timestamp := time.Now().Format("2006-01-02_15-04-05")
-	outName := getCachePath(fmt.Sprintf("Windscribe_Results_%s.xlsx", timestamp))
-	return GenerateExcelReport(results, outName)
+	return GenerateExcelReport(results, "")
 }
 
-// OpenExcelFile opens the generated Excel file in default OS application
+// OpenExcelFile lets the user save the generated session report, then opens the saved copy.
 func (a *App) OpenExcelFile(filePath string) error {
-	return openFileInOS(filePath)
+	if !filepath.IsAbs(filePath) || !strings.EqualFold(filepath.Ext(filePath), ".xlsx") {
+		return fmt.Errorf("expected an absolute Excel workbook path")
+	}
+	if info, err := os.Stat(filePath); err != nil {
+		return fmt.Errorf("report unavailable: %w", err)
+	} else if !info.Mode().IsRegular() {
+		return fmt.Errorf("report is not a regular file")
+	}
+
+	// Do not create a Documents folder just to display the dialog.
+	dir := a.paths.Documents
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		dir = ""
+	}
+	outName, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title: "Save Excel report", DefaultDirectory: dir, DefaultFilename: filepath.Base(filePath),
+		Filters: []runtime.FileFilter{{DisplayName: "Excel workbook (*.xlsx)", Pattern: "*.xlsx"}},
+	})
+	if err != nil || outName == "" {
+		return err
+	}
+	if !strings.EqualFold(filepath.Ext(outName), ".xlsx") {
+		outName += ".xlsx"
+	}
+	if err := saveReportCopy(filePath, outName); err != nil {
+		return err
+	}
+	return openFileInOS(outName)
+}
+
+// SaveVerifiedNodesPNG saves the existing share image to a user-selected path.
+func (a *App) SaveVerifiedNodesPNG(dataURL string) (string, error) {
+	data, err := decodeSharePNG(dataURL)
+	if err != nil {
+		return "", err
+	}
+	dir := a.paths.Documents
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		dir = ""
+	}
+	outName, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title: "Save PNG", DefaultDirectory: dir,
+		DefaultFilename: fmt.Sprintf("windscribe-verified-nodes-%d.png", time.Now().UnixMilli()),
+		Filters:         []runtime.FileFilter{{DisplayName: "PNG image (*.png)", Pattern: "*.png"}},
+	})
+	if err != nil || outName == "" {
+		return "", err
+	}
+	if !strings.EqualFold(filepath.Ext(outName), ".png") {
+		outName += ".png"
+	}
+	if err := saveSharePNG(outName, data); err != nil {
+		return "", err
+	}
+	return outName, nil
 }
 
 // StartTest starts the testing routine
@@ -440,4 +489,9 @@ func (a *App) CheckEnvironment() EnvironmentStatus {
 		res.ErrorMessage = "Windscribe CLI reports 'Not logged in'."
 	}
 	return res
+}
+
+// GetAppVersion returns the build-time injected application version.
+func (a *App) GetAppVersion() string {
+	return AppVersion
 }

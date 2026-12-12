@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/Go-1.24+-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go Version" />
+  <img src="https://img.shields.io/badge/Go-1.26.11-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go Version" />
   <img src="https://img.shields.io/badge/Framework-Wails_v2-DF0000?style=for-the-badge&logo=wails&logoColor=white" alt="Wails v2" />
   <img src="https://img.shields.io/badge/Frontend-Vite_%2B_JS-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite + Vanilla JS" />
   <img src="https://img.shields.io/badge/Database-SQLite3-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite3" />
@@ -47,8 +47,8 @@ flowchart TD
     end
 
     subgraph Storage["Storage & Artifacts"]
-        DB[("SQLite Database<br/>windscribe_ultra.db")]
-        ExcelFile["Excel Audit Workbooks<br/>reports/*.xlsx"]
+        DB[("SQLite Database<br/>windscribe_results.db")]
+        ExcelFile["Excel Audit Workbooks<br/>Cache/Reports/session-*/*.xlsx"]
     end
 
     Frontend <-->|"Bidirectional Events"| Backend
@@ -81,6 +81,7 @@ flowchart TD
   - Unified master selector with live count badge (`X Protos, Y Ports`).
 
 - **Anti-Censorship & Amnezia Engine Injection**:
+  - On macOS, Analyzer reads the official client’s v13 engine preferences on startup. Applying changes can briefly restart Windscribe.
   - **Live Engine Parameter Injection**: Unlike basic metadata logging, the analyzer directly synchronizes and injects your selected settings into Windscribe's core engine:
     - **Amnezia Presets (A through J)**: Decrypts and injects `AmneziawgPreset` directly into Windscribe's Qt `SimpleCrypt` engine storage:
       - **Iran Profiles**: `J - Iran Junk Packets`, `I - UAE and Iran Legacy`, `H - Iran 26 May 2026`.
@@ -124,30 +125,23 @@ flowchart TD
   - Retains queue progress and shows remaining count (`CONTINUE TEST (N LEFT)`) to resume anytime.
 
 - **Embedded SQLite Storage**:
-  - Automatically maintains `windscribe_ultra.db` with schema migrations and legacy data sanitization.
+  - Automatically maintains `windscribe_results.db` with schema migrations and legacy data sanitization.
 
 ---
 
 ## 💻 System Requirements
 
-- **Operating Systems**:
-  - **Windows**: Windows 10 / 11 (64-bit)
-  - **macOS**: macOS 11+ Big Sur, Monterey, Ventura, Sonoma, Sequoia (Universal: Intel & Apple Silicon M1/M2/M3/M4)
-  - **Linux**: Ubuntu 20.04+, Debian 11+, Fedora, Arch Linux, etc.
-- **Windscribe Client**: Official Windscribe Desktop client installed (native `windscribe-cli` is utilized)
-- **Webview Runtime**:
-  - Windows: Microsoft Edge WebView2 (built-in on Windows 10/11)
-  - macOS: WebKit (built-in macOS Cocoa runtime)
-  - Linux: `libwebkit2gtk-4.0` / `libwebkit2gtk-4.1`
-
----
+- Official Windscribe client / CLI installed and signed in separately; availability depends on OS and architecture. The analyzer is not a VPN implementation.
+- Windows x64 / ARM64: a compatible Windows version and Microsoft Edge WebView2 runtime.
+- macOS Intel / Apple Silicon: a compatible macOS with WebKit. Local ARM64 build and basic scan were demonstrated on Apple M4; other targets require smoke tests.
+- Linux x64 / ARM64: GTK3 and WebKitGTK 4.1; packages target Ubuntu 24.04-based environments. Older distro compatibility is not guaranteed.
 
 ## 🚀 Installation & Quick Start
 
-### 🪟 Install via Windows Package Manager (Winget) *(Coming Soon)*
+### 🪟 Install via Windows Package Manager (Winget) _(Coming Soon)_
 
 > [!NOTE]
-> *(Coming Soon)* The package has been submitted to the official Windows Package Manager repository and is currently undergoing final Microsoft moderation. Once merged, you can install and update directly via:
+> _(Coming Soon)_ The package has been submitted to the official Windows Package Manager repository and is currently undergoing final Microsoft moderation. Once merged, you can install and update directly via:
 
 ```powershell
 winget install AminDenizer.WindscribeUltraAnalyzer
@@ -155,38 +149,39 @@ winget install AminDenizer.WindscribeUltraAnalyzer
 
 ---
 
-### ⚡ 1-Line PowerShell Quick Launch (Windows)
-
-Open **PowerShell** and paste the command below to automatically download, unblock, and launch the latest version without installation:
-
-```powershell
-irm https://github.com/AminDenizer/Windscribe-Analyzer/releases/latest/download/windscribe-ultra-tester.exe -OutFile windscribe-ultra-tester.exe; Unblock-File .\windscribe-ultra-tester.exe; .\windscribe-ultra-tester.exe
-```
-
----
-
 ### 📦 Manual Download & Installation
 
-1. Go to the [Releases](../../releases/latest) section and download the package for your platform:
-   - **Windows**: `windscribe-ultra-tester.exe` (or `windscribe-ultra-tester-windows-amd64.zip`)
-   - **macOS**: `windscribe-ultra-tester-macos-universal.zip` (extract `windscribe-ultra-tester.app` and launch)
-   - **Linux**: `windscribe-ultra-tester-linux-amd64.tar.gz` (extract and run `./windscribe-ultra-tester`)
-2. Ensure the official **Windscribe desktop client** is installed on your machine.
-3. Launch the application. No complex installation or setup is needed!
+Once the new builds have been published, download the matching package from this repository's [Releases](../../releases) page and verify SHA-256 with `checksums.txt`.
 
-> [!TIP]
-> **Windows SmartScreen Note**:  
-> Because this is a newly released, open-source binary built via GitHub Actions, Windows Defender SmartScreen may display an *"Unknown publisher"* prompt when downloaded via web browsers.
-> - **1-Line PowerShell**: Run the snippet above (bypasses browser Mark-of-the-Web flags).
-> - **1-Click Batch**: Run `run_without_smartscreen.bat` included in the zip distribution.
-> - **Or via Dialog**: Click **"More info"** on the Windows SmartScreen alert, then click **"Run anyway"**.
+| Platform | Architecture          | Package suffix (prefix `windscribe-ultra-tester-`)               |
+| -------- | --------------------- | ---------------------------------------------------------------- |
+| Windows  | x64 / ARM64           | `windows-{amd64,arm64}-setup.exe` or `windows-{amd64,arm64}.zip` |
+| macOS    | Apple Silicon / Intel | `macos-{arm64,amd64}.dmg`                                        |
+| macOS    | Universal             | `macos-universal.dmg` or `macos-universal.zip`                   |
+| Linux    | x64 / ARM64           | `linux-{amd64,arm64}.deb` or `linux-{amd64,arm64}.tar.gz`        |
 
----
+On macOS, drag the application from the DMG into Applications. Do not run directly from a read-only DMG. On Windows, run the installer or extract the portable ZIP. On compatible Debian-based Linux, use `sudo apt install ./<package>.deb`; the tarball requires the runtime libraries separately. Launch as a normal user.
+
+> Builds are not publicly publisher-signed/notarized. Review provenance and checksums; do not disable OS security checks. Build success does not verify VPN behavior on every OS/architecture.
+
+Save PNG in Verified Nodes also opens a native save dialog; the existing timestamp-based filename is suggested.
+
+## 📂 Local data & reports
+
+| Data                          | macOS                                               | Windows                                    | Linux                                                           |
+| ----------------------------- | --------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------- |
+| SQLite database               | `~/Library/Application Support/Windscribe Analyzer` | `%LOCALAPPDATA%/Windscribe Analyzer`       | `$XDG_DATA_HOME/windscribe-analyzer` (default `~/.local/share`) |
+| UI settings (`settings.json`) | same as database                                    | `%APPDATA%/Windscribe Analyzer`            | `$XDG_CONFIG_HOME/windscribe-analyzer` (default `~/.config`)    |
+| Cache                         | `~/Library/Caches/Windscribe Analyzer`              | `%LOCALAPPDATA%/Windscribe Analyzer/Cache` | `$XDG_CACHE_HOME/windscribe-analyzer` (default `~/.cache`)      |
+| Temporary session reports     | `Reports` inside Cache                              | `Reports` inside Cache                     | `Reports` inside Cache                                          |
+| Saved Excel reports           | User-selected path (Documents suggested)            | User-selected path (Documents suggested)   | User-selected path (Documents suggested)                        |
+
+Use the existing **Open Excel** button or **Open File** in the notification to choose where to save the current session workbook and open the saved copy. The default name remains `Windscribe_Results_YYYY-MM-DD_HH-MM-SS.xlsx`. Cancel leaves the report in Cache and saves nothing to the chosen folder. Existing files are not overwritten; choose a different name. Temporary reports may be cleared with Cache. UI settings migrate from the existing WebView localStorage when available. The original Windscribe client settings are separate. No automatic migration of old databases is performed: close both versions, back up the old database and any sidecar files, and copy into the new data directory only if no database exists there. Do not overwrite an active database. Restore a valid backed-up `cached_locations.json` to the new Cache directory if the online list is unavailable. Old caches are not migrated automatically. For SQLite, use a consistent backup (for example SQLite CLI `.backup`) and verify `PRAGMA integrity_check;` before restoring.
 
 ## 📖 Usage Workflow
 
-1. **Select Network Country & ISP**: Choose your current location (**Iran**, **Russia**, etc.) and corresponding provider, or add a custom country/operator if not listed.
-2. **Configure Anti-Censorship**:
+1. **Select Network Country & ISP**: At first launch, confirm your country and provider or skip the prompt. Analyzer remembers either choice. Update the network in the sidebar whenever you switch providers. The next test uses the updated label.
+2. **Configure Anti-Censorship** (with Injection off, selected values are report metadata):
    - Enable **Protocol Tweaks**.
    - Select an **Amnezia Config** preset (e.g. `J - Iran Junk Packets`).
    - Select **Server Routing** (`Regular`, `Auto`, or `Alternate`).
@@ -204,50 +199,83 @@ irm https://github.com/AminDenizer/Windscribe-Analyzer/releases/latest/download/
    - Monitor live ping, jitter, download, and upload speeds.
    - Click **STOP** to pause; click **CONTINUE TEST** to resume.
 7. **View Results**:
-   - Open the automatically generated Excel file from the floating toast or top header button.
+   - Use the floating toast or top header button to choose where to save the generated session workbook and open the saved copy.
 
 ---
 
 ## 📊 Excel Report Structure
 
-Exported workbooks in `reports/` contain full session audit details:
+Exported workbooks contain session measurements and selected settings (not a verified snapshot of applied client settings):
+
 - **Columns**: Timestamp, Country, ISP / Operator, Location, Protocol, Port, SNI Domain, Amnezia Config, Server Routing, Large TLS, Connect Time (s), Ping (ms), Jitter (ms), Download (Mbps), Upload (Mbps), Status.
+- **Connection outcomes**: `SUCCESS` indicates a verified connection. `UNVERIFIED` means verification did not complete successfully after a handshake. `TIMEOUT` means the connection deadline expired. For unsuccessful connections, the ping, jitter, download and upload cells are blank.
 - **Conditional Highlighting**: Color-coded rows (Green, Yellow, Red) based on latency and throughput thresholds.
 
 ---
 
 ## 🛠️ Building from Source
 
-### Prerequisites
-- **Go** 1.24+ ([Download Go](https://go.dev/dl/))
-- **Node.js** 20+ & **npm** ([Download Node.js](https://nodejs.org/))
-- **Wails CLI v2**:
-  ```powershell
-  go install github.com/wailsapp/wails/v2/cmd/wails@latest
-  ```
+### Pinned toolchain
 
-### Build Steps
-```powershell
-# Clone the repository
-git clone https://github.com/your-username/windscribe-ultra-analyzer.git
-cd windscribe-ultra-analyzer
+- Go **1.26.11**, Wails CLI **v2.13.0**, Node.js **24.17.0**. The local Go 1.27.4 / Wails 2.13.0 pairing failed type analysis during binding generation; Go 1.26.11 worked.
+- macOS: Xcode Command Line Tools; Windows installer: NSIS; Linux: `build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev` (and runtime libs on target machines).
 
-# Install frontend dependencies
-cd frontend
-npm install
-cd ..
-
-# Build production executable for Windows x64
-wails build -platform windows/amd64
+```bash
+git clone https://github.com/AminDenizer/Windscribe-Analyzer.git
+cd Windscribe-Analyzer
+# Select your fork/branch containing these changes before building.
+# Ensure go version is 1.26.11, and Node version is 24.17.0.
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0
+# Add the Go bin directory to PATH in your shell.
+go mod download
+go mod verify
+npm --prefix frontend ci
+# Build the assets embedded by Go before running Go tests on a fresh checkout.
+npm --prefix frontend run build
 ```
-Output binary: `build/bin/windscribe-ultra-tester.exe`
+
+### Go backend and desktop app
+
+Run these commands from the **repository root**. On macOS with bash or zsh, select the build toolchain in the current shell:
+
+```bash
+export GOTOOLCHAIN=go1.26.11
+export PATH="$(go env GOROOT)/bin:$(go env GOPATH)/bin:$PATH"
+```
+
+| Command                              | Purpose                                                                                                                                       |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `go test ./...`                      | Run backend tests on macOS or Windows. On Linux with WebKitGTK 4.1 use `go test -tags webkit2_41 ./...`.                                      |
+| `wails dev`                          | Start the full desktop app with the Go backend, native bindings and Vite development server. Use this for VPN and native file-dialog testing. |
+| `wails build -platform darwin/arm64` | Build the Apple Silicon application bundle in `build/bin/` on macOS.                                                                          |
+
+### Frontend and formatting commands
+
+Run these commands from the **repository root**. If your terminal is already in `frontend/`, omit `--prefix frontend`.
+
+| Command                             | Purpose                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| `npm --prefix frontend ci`          | Install the frontend dependencies from the lockfile.                                       |
+| `npm --prefix frontend run dev`     | Start Vite for browser-side UI development. Features that call Go require the desktop app. |
+| `npm --prefix frontend run build`   | Build the production web assets in `frontend/dist/`.                                       |
+| `npm --prefix frontend run preview` | Serve the last frontend build locally after running the build command.                     |
+
+### Repository formatting
+
+From the repository root, run `npm --prefix frontend ci` once to install the pinned Prettier version. Use `npm run format:check` to check the project or `npm run format:fix` to format it. Prettier uses the root `.prettierrc` for supported files, including frontend code, Markdown, YAML and JSON. Go files use the installed Go toolchain’s `gofmt`. The commands require a POSIX shell and `find` (on Windows, use Git Bash with its tools on PATH). Review the working-tree diff before staging.
+
+### Other release targets
+
+Windows: `wails build -clean -platform windows/amd64 -nsis` (or `windows/arm64` on the matching runner). Linux: `go test -tags webkit2_41 ./...` and `wails build -clean -platform linux/amd64 -tags webkit2_41` (or `linux/arm64`). Output: `build/bin/`.
+
+GitHub Actions: manually run **Multi-Platform Build and Release** on a branch to obtain seven target artifacts. A `vMAJOR.MINOR.PATCH` tag produces a draft release only after all builds succeed. Review all packages before publishing. Before publishing, smoke-test each package on its target architecture, including save/cancel for Excel and PNG, persistence after restart, and a small real VPN scan.
 
 ---
 
 ## ❓ FAQ
 
 - **How does the tool communicate with Windscribe?**  
-  It controls the native `windscribe-cli.exe` binary directly via non-blocking background worker processes.
+  It runs the official client’s native CLI in background worker processes: `windscribe-cli` on macOS and Linux, and `windscribe-cli.exe` on Windows.
 - **Why is Custom SNI enabled only for Stealth and WStunnel?**  
   SNI domain fronting is an obfuscation feature specific to TLS-wrapped protocols (Stealth and WStunnel).
 - **Does it require administrative privileges?**  
@@ -260,9 +288,9 @@ Output binary: `build/bin/windscribe-ultra-tester.exe`
 **Please read this disclaimer carefully before using this software:**
 
 1. **Independent Project**: This application is an **unofficial, community-developed, open-source utility**. It is **NOT** affiliated with, endorsed by, sponsored by, or certified by **Windscribe Limited**, its parent company, or its subsidiaries.
-2. **"AS IS" & No Warranty**: This software is provided *"as is"* and *"as available"*, without any warranties or guarantees of any kind, whether express, statutory, or implied, including, without limitation, any warranties of merchantability, fitness for a particular purpose, non-infringement, reliability, or uninterrupted operation.
-3. **User Responsibility & Assumption of Risk**: 
-   - Use of this software is entirely at your own discretion and risk. 
+2. **"AS IS" & No Warranty**: This software is provided _"as is"_ and _"as available"_, without any warranties or guarantees of any kind, whether express, statutory, or implied, including, without limitation, any warranties of merchantability, fitness for a particular purpose, non-infringement, reliability, or uninterrupted operation.
+3. **User Responsibility & Assumption of Risk**:
+   - Use of this software is entirely at your own discretion and risk.
    - You are solely responsible for compliance with Windscribe's Terms of Service, Acceptable Use Policies, and all applicable local and international laws and regulations.
    - The authors, contributors, and maintainers of this project accept **no liability or responsibility** for any account bans, suspensions, bandwidth consumption, data overage charges, ISP actions, system freezes, network disconnections, or any direct, indirect, incidental, special, or consequential damages resulting from the use or inability to use this software.
 

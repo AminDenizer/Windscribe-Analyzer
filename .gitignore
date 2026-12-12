@@ -7,3 +7,13 @@ frontend/dist
 *.xlsx
 servers.html
 cached_*.json
+
+.DS_Store
+*.db-wal
+*.db-shm
+*.db-journal
+/release-assets/
+/releases/
+/debug-logs/
+/dist-*/
+/frontend/package.json.md5

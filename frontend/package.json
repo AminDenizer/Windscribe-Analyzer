@@ -5,9 +5,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "format:check": "npm --prefix .. run format:check",
+    "format:fix": "npm --prefix .. run format:fix"
   },
   "devDependencies": {
+    "prettier": "3.9.6",
     "vite": "^7.0.0"
   }
 }

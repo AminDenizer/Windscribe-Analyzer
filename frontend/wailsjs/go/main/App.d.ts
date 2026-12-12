@@ -16,6 +16,8 @@ export function GetCustomCLIPath():Promise<string>;
 
 export function GetOS():Promise<string>;
 
+export function GetUISettings():Promise<Record<string, string>>;
+
 export function OpenExcelFile(arg1:string):Promise<void>;
 
 export function ReadClientSettings():Promise<main.ClientSettingsSnapshot>;
@@ -24,7 +26,11 @@ export function RefreshAmneziaConfigs():Promise<Array<main.AmneziaConfigItem>>;
 
 export function RefreshLocations():Promise<Array<main.LocationData>>;
 
+export function SaveVerifiedNodesPNG(arg1:string):Promise<string>;
+
 export function SetCustomCLIPath(arg1:string):Promise<string>;
+
+export function SetUISetting(arg1:string,arg2:string,arg3:boolean):Promise<void>;
 
 export function StartTest(arg1:main.TestConfig):Promise<void>;
 

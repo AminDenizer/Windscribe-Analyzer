@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "scripts": {
+    "format:check": "node frontend/node_modules/prettier/bin/prettier.cjs --check . && sh scripts/format-go.sh --check",
+    "format:fix": "node frontend/node_modules/prettier/bin/prettier.cjs --write . && sh scripts/format-go.sh --write"
+  }
+}

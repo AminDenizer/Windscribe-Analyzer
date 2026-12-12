@@ -47,6 +47,7 @@ func NewDatabaseManager(dbPath string) (*DatabaseManager, error) {
 	manager := &DatabaseManager{db: db}
 	err = manager.createTableAndMigrate()
 	if err != nil {
+		_ = db.Close()
 		return nil, err
 	}
 
@@ -97,7 +98,9 @@ func (m *DatabaseManager) createTableAndMigrate() error {
 	}
 
 	for _, mig := range migrations {
-		_, _ = m.db.Exec(mig) // Ignore error if column already exists
+		if _, err := m.db.Exec(mig); err != nil && !strings.Contains(strings.ToLower(err.Error()), "duplicate column name") {
+			return err
+		}
 	}
 
 	return nil

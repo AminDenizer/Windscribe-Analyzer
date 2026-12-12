@@ -1,0 +1,12 @@
+{
+  "printWidth": 80,
+  "useTabs": false,
+  "tabWidth": 2,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "endOfLine": "lf",
+  "overrides": [
+    { "files": "frontend/**/*.{js,mjs,css,html}", "options": { "tabWidth": 4 } }
+  ]
+}

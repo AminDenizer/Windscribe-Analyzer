@@ -1,16 +1,69 @@
 import { TRANSLATIONS, countryCodeToFlag } from "./i18n.js";
 
+// Keep legacy WebView storage as a local mirror; the native settings file is authoritative.
+const uiSettings = (() => {
+    let pending = Promise.resolve();
+    let ready = false;
+    const allowed = (k) =>
+        [
+            "ws_network_country",
+            "ws_network_isp",
+            "ws_lang",
+            "ws_custom_cli_enabled",
+            "ws_custom_cli_path",
+            "ws_tour_done",
+            "windscribe_custom_countries",
+        ].includes(k) || k.startsWith("windscribe_custom_ops_");
+    const persist = (key, value, remove) => {
+        if (!ready || !allowed(key)) return;
+        pending = pending
+            .then(() => window.go.main.App.SetUISetting(key, value, remove))
+            .catch((err) => {
+                console.error("Settings persistence failed:", err);
+                logMsg("Settings persistence failed: " + err, "log-error");
+            });
+    };
+    return {
+        async init() {
+            if (!window.go?.main?.App?.GetUISettings) return;
+            const saved = (await window.go.main.App.GetUISettings()) || {};
+            // Import the old mirror only if no native settings have been saved yet.
+            const first = Object.keys(saved).length === 0;
+            if (!first) {
+                for (const key of Object.keys(localStorage))
+                    if (allowed(key)) localStorage.removeItem(key);
+                for (const [key, value] of Object.entries(saved))
+                    if (allowed(key)) localStorage.setItem(key, value);
+            }
+            ready = true;
+            if (first)
+                for (const key of Object.keys(localStorage))
+                    if (allowed(key))
+                        persist(key, localStorage.getItem(key), false);
+        },
+        getItem: (key) => localStorage.getItem(key),
+        setItem(key, value) {
+            localStorage.setItem(key, value);
+            persist(key, String(value), false);
+        },
+        removeItem(key) {
+            localStorage.removeItem(key);
+            persist(key, "", true);
+        },
+    };
+})();
+
 const VALID_PROTOCOLS = {
-    "wireguard": [443, 80, 53, 123, 1194, 65142],
-    "udp": [443, 80, 53, 123, 1194, 54783],
-    "tcp": [443, 587, 21, 22, 80, 123, 143, 3306, 8080, 54783, 1194],
-    "stealth": [443, 587, 21, 22, 80, 123, 143, 3306, 8080, 54783, 8443],
-    "wstunnel": [443],
-    "ikev2": [500]
+    wireguard: [443, 80, 53, 123, 1194, 65142],
+    udp: [443, 80, 53, 123, 1194, 54783],
+    tcp: [443, 587, 21, 22, 80, 123, 143, 3306, 8080, 54783, 1194],
+    stealth: [443, 587, 21, 22, 80, 123, 143, 3306, 8080, 54783, 8443],
+    wstunnel: [443],
+    ikev2: [500],
 };
 
 const DEFAULT_OPERATORS = {
-    "Iran": [
+    Iran: [
         "MCI",
         "Irancell",
         "Rightel",
@@ -23,9 +76,9 @@ const DEFAULT_OPERATORS = {
         "Pars Online",
         "Pishgaman",
         "Fanava",
-        "Other / Direct"
+        "Other / Direct",
     ],
-    "Russia": [
+    Russia: [
         "Rostelecom",
         "MTS",
         "Beeline",
@@ -33,25 +86,20 @@ const DEFAULT_OPERATORS = {
         "Tele2",
         "ER-Telecom (Dom.ru)",
         "NetByNet",
-        "Other / Direct"
+        "Other / Direct",
     ],
-    "China": [
-        "China Telecom",
-        "China Unicom",
-        "China Mobile",
-        "Other / Direct"
-    ],
+    China: ["China Telecom", "China Unicom", "China Mobile", "Other / Direct"],
     "Other / Global": [
         "Direct / LAN",
         "Starlink",
         "Cellular / 4G / 5G",
-        "Other / Direct"
-    ]
+        "Other / Direct",
+    ],
 };
 
 function getStoredCustomCountries() {
     try {
-        const val = localStorage.getItem("windscribe_custom_countries");
+        const val = uiSettings.getItem("windscribe_custom_countries");
         return val ? JSON.parse(val) : [];
     } catch {
         return [];
@@ -62,13 +110,13 @@ function saveCustomCountry(countryName) {
     const list = getStoredCustomCountries();
     if (!list.includes(countryName)) {
         list.push(countryName);
-        localStorage.setItem("windscribe_custom_countries", JSON.stringify(list));
+        uiSettings.setItem("windscribe_custom_countries", JSON.stringify(list));
     }
 }
 
 function getStoredCustomOperators(country) {
     try {
-        const val = localStorage.getItem(`windscribe_custom_ops_${country}`);
+        const val = uiSettings.getItem(`windscribe_custom_ops_${country}`);
         return val ? JSON.parse(val) : [];
     } catch {
         return [];
@@ -79,79 +127,63 @@ function saveCustomOperator(country, opName) {
     const list = getStoredCustomOperators(country);
     if (!list.includes(opName)) {
         list.push(opName);
-        localStorage.setItem(`windscribe_custom_ops_${country}`, JSON.stringify(list));
+        uiSettings.setItem(
+            `windscribe_custom_ops_${country}`,
+            JSON.stringify(list),
+        );
     }
 }
 
-let lastValidCountry = "Iran";
-let lastValidIsp = "MCI";
+let lastValidCountry = "";
+let lastValidIsp = "";
 
-function populateCountrySelect(selectedVal = "Iran") {
+function fillNetworkSelect(select, options, customLabel, selectedVal) {
+    select.replaceChildren(new Option("—", ""));
+    for (const value of new Set(options)) select.add(new Option(value, value));
+    select.add(new Option(customLabel, "__custom__"));
+    select.value = options.includes(selectedVal) ? selectedVal : "";
+}
+
+function fillCountries(select, selectedVal) {
+    const countries = [
+        ...Object.keys(DEFAULT_OPERATORS),
+        ...getStoredCustomCountries(),
+    ];
+    fillNetworkSelect(
+        select,
+        countries,
+        "+ Add Custom Country...",
+        selectedVal,
+    );
+}
+
+function fillOperators(select, country, selectedVal) {
+    const defaults = Object.hasOwn(DEFAULT_OPERATORS, country)
+        ? DEFAULT_OPERATORS[country]
+        : ["Other / Direct"];
+    fillNetworkSelect(
+        select,
+        [...defaults, ...getStoredCustomOperators(country)],
+        "+ Add Custom Operator...",
+        selectedVal,
+    );
+}
+
+function populateCountrySelect(selectedVal = "") {
     const select = document.getElementById("networkCountry");
-    if (!select) return;
-
-    const defaultCountries = ["Iran", "Russia", "China", "Other / Global"];
-    const customCountries = getStoredCustomCountries();
-    const allCountries = [...defaultCountries];
-    customCountries.forEach(c => {
-        if (!allCountries.includes(c)) allCountries.push(c);
-    });
-
-    select.innerHTML = "";
-    allCountries.forEach(country => {
-        const opt = document.createElement("option");
-        opt.value = country;
-        opt.textContent = country;
-        if (country === selectedVal) opt.selected = true;
-        select.appendChild(opt);
-    });
-
-    const customOpt = document.createElement("option");
-    customOpt.value = "__custom__";
-    customOpt.textContent = "+ Add Custom Country...";
-    select.appendChild(customOpt);
-
-    if (allCountries.includes(selectedVal)) {
-        select.value = selectedVal;
-        lastValidCountry = selectedVal;
-    } else {
-        select.value = allCountries[0] || "Iran";
-        lastValidCountry = select.value;
-    }
+    fillCountries(select, selectedVal);
+    lastValidCountry = select.value;
 }
 
 function populateIspSelect(country, selectedVal = "") {
     const select = document.getElementById("networkIsp");
-    if (!select) return;
+    fillOperators(select, country, selectedVal);
+    lastValidIsp = select.value;
+}
 
-    const defaults = DEFAULT_OPERATORS[country] || ["Other / Direct"];
-    const customs = getStoredCustomOperators(country);
-    const allOps = [...defaults];
-    customs.forEach(op => {
-        if (!allOps.includes(op)) allOps.push(op);
-    });
-
-    select.innerHTML = "";
-    allOps.forEach(op => {
-        const opt = document.createElement("option");
-        opt.value = op;
-        opt.textContent = op;
-        if (op === selectedVal) opt.selected = true;
-        select.appendChild(opt);
-    });
-
-    const customOpt = document.createElement("option");
-    customOpt.value = "__custom__";
-    customOpt.textContent = "+ Add Custom Operator...";
-    select.appendChild(customOpt);
-
-    if (selectedVal && allOps.includes(selectedVal)) {
-        select.value = selectedVal;
-        lastValidIsp = selectedVal;
-    } else {
-        select.value = allOps[0] || "Other / Direct";
-        lastValidIsp = select.value;
-    }
+function saveNetworkSelection() {
+    uiSettings.setItem("ws_network_country", lastValidCountry);
+    uiSettings.setItem("ws_network_isp", lastValidIsp);
 }
 
 function initCountryAndIspSelectors() {
@@ -171,8 +203,8 @@ function initCountryAndIspSelectors() {
     const btnCancelIsp = document.getElementById("btnCancelIsp");
 
     // Load initial state
-    populateCountrySelect("Iran");
-    populateIspSelect("Iran", "MCI");
+    populateCountrySelect(uiSettings.getItem("ws_network_country"));
+    populateIspSelect(lastValidCountry, uiSettings.getItem("ws_network_isp"));
 
     if (countrySelect) {
         countrySelect.addEventListener("change", () => {
@@ -185,6 +217,7 @@ function initCountryAndIspSelectors() {
                 lastValidCountry = countrySelect.value;
                 if (customCountryBox) customCountryBox.style.display = "none";
                 populateIspSelect(countrySelect.value);
+                saveNetworkSelection();
             }
         });
     }
@@ -204,13 +237,15 @@ function initCountryAndIspSelectors() {
             saveCustomCountry(name);
             populateCountrySelect(name);
             populateIspSelect(name);
+            saveNetworkSelection();
             customCountryInput.value = "";
             if (customCountryBox) customCountryBox.style.display = "none";
             logMsg(`Added custom country: ${name}`, "log-success");
         }
     };
 
-    if (btnSaveCountry) btnSaveCountry.addEventListener("click", handleSaveCountry);
+    if (btnSaveCountry)
+        btnSaveCountry.addEventListener("click", handleSaveCountry);
     if (customCountryInput) {
         customCountryInput.addEventListener("keydown", (e) => {
             if (e.key === "Enter") {
@@ -240,6 +275,7 @@ function initCountryAndIspSelectors() {
                 }
             } else {
                 lastValidIsp = ispSelect.value;
+                saveNetworkSelection();
                 if (customIspBox) customIspBox.style.display = "none";
             }
         });
@@ -257,12 +293,19 @@ function initCountryAndIspSelectors() {
         if (!customIspInput || !countrySelect) return;
         const name = customIspInput.value.trim();
         if (name) {
-            const country = countrySelect.value !== "__custom__" ? countrySelect.value : lastValidCountry;
+            const country =
+                countrySelect.value !== "__custom__"
+                    ? countrySelect.value
+                    : lastValidCountry;
             saveCustomOperator(country, name);
             populateIspSelect(country, name);
+            saveNetworkSelection();
             customIspInput.value = "";
             if (customIspBox) customIspBox.style.display = "none";
-            logMsg(`Added custom operator for ${country}: ${name}`, "log-success");
+            logMsg(
+                `Added custom operator for ${country}: ${name}`,
+                "log-success",
+            );
         }
     };
 
@@ -295,16 +338,21 @@ function logMsg(msg, type = "log-msg") {
 
     const div = document.createElement("div");
     div.className = type;
-    const isScrolledToBottom = logConsole.scrollHeight - logConsole.clientHeight <= logConsole.scrollTop + 50;
-    
+    const isScrolledToBottom =
+        logConsole.scrollHeight - logConsole.clientHeight <=
+        logConsole.scrollTop + 50;
+
     const time = new Date().toLocaleTimeString();
     div.innerText = `[${time}] ${msg}`;
     logConsole.appendChild(div);
-    
+
     // Smooth auto-scroll only if already at the bottom
     if (isScrolledToBottom) {
         setTimeout(() => {
-            logConsole.scrollTo({ top: logConsole.scrollHeight, behavior: 'smooth' });
+            logConsole.scrollTo({
+                top: logConsole.scrollHeight,
+                behavior: "smooth",
+            });
         }, 10);
     }
 }
@@ -316,13 +364,16 @@ function updateSniFieldState() {
     const stealthProto = document.querySelector(`.cb-proto[value="stealth"]`);
     const wstunnelProto = document.querySelector(`.cb-proto[value="wstunnel"]`);
 
-    const hasStealthPort = document.querySelectorAll('.cb-port-stealth:checked').length > 0;
-    const hasWstunnelPort = document.querySelectorAll('.cb-port-wstunnel:checked').length > 0;
+    const hasStealthPort =
+        document.querySelectorAll(".cb-port-stealth:checked").length > 0;
+    const hasWstunnelPort =
+        document.querySelectorAll(".cb-port-wstunnel:checked").length > 0;
 
-    const isSupported = (stealthProto && stealthProto.checked) ||
-                        (wstunnelProto && wstunnelProto.checked) ||
-                        hasStealthPort ||
-                        hasWstunnelPort;
+    const isSupported =
+        (stealthProto && stealthProto.checked) ||
+        (wstunnelProto && wstunnelProto.checked) ||
+        hasStealthPort ||
+        hasWstunnelPort;
 
     customSni.disabled = !isSupported;
 }
@@ -332,9 +383,9 @@ function updateTweaksState() {
     const amneziaGroup = document.getElementById("amneziaGroup");
     const amneziaSelect = document.getElementById("amneziaConfig");
     const btnRefresh = document.getElementById("btnRefreshAmnezia");
-    
+
     const val = (tweaksMode ? tweaksMode.value : "Enabled").toLowerCase();
-    const isEnabled = (val === "enabled");
+    const isEnabled = val === "enabled";
 
     if (amneziaGroup) {
         amneziaGroup.classList.toggle("is-collapsed", !isEnabled);
@@ -395,14 +446,24 @@ let remainingEtaSec = 0;
 let isTestRunning = false;
 
 function getTimingParams() {
-    const connTimeout = parseInt(document.getElementById("connTimeout")?.value) || 25;
-    const speedWait = parseInt(document.getElementById("speedWait")?.value) || 5;
-    const stabEnabled = document.getElementById("stabilizeEnabled")?.checked !== false;
-    const stabTimeout = stabEnabled ? (parseInt(document.getElementById("stabilizeTimeout")?.value) || 30) : 0;
+    const connTimeout =
+        parseInt(document.getElementById("connTimeout")?.value) || 25;
+    const speedWait =
+        parseInt(document.getElementById("speedWait")?.value) || 5;
+    const stabEnabled =
+        document.getElementById("stabilizeEnabled")?.checked !== false;
+    const stabTimeout = stabEnabled
+        ? parseInt(document.getElementById("stabilizeTimeout")?.value) || 30
+        : 0;
     const engine = document.getElementById("speedEngine")?.value || "ookla";
     const speedSec = engine === "both" ? 22 : 12;
 
-    const avgPerTest = Math.max(5, Math.round((connTimeout * 0.6) + (stabTimeout * 0.45) + speedWait + (speedSec * 0.6)));
+    const avgPerTest = Math.max(
+        5,
+        Math.round(
+            connTimeout * 0.6 + stabTimeout * 0.45 + speedWait + speedSec * 0.6,
+        ),
+    );
     const maxPerTest = connTimeout + stabTimeout + speedWait + speedSec;
     return { avgPerTest, maxPerTest };
 }
@@ -416,29 +477,43 @@ function formatCountdown(sec) {
     const h = Math.floor(s / 3600);
     const m = Math.floor((s % 3600) / 60);
     const remS = s % 60;
-    if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m ${String(remS).padStart(2, "0")}s`;
+    if (h > 0)
+        return `${h}h ${String(m).padStart(2, "0")}m ${String(remS).padStart(2, "0")}s`;
     return `${String(m).padStart(2, "0")}:${String(remS).padStart(2, "0")}`;
 }
 
 function renderCountdownEta(totalTestsOverride = null) {
     const pillEta = document.getElementById("floatingMatrixEta");
     if (!pillEta) return;
-    const lang = localStorage.getItem("ws_lang") || "en";
+    const lang = uiSettings.getItem("ws_lang") || "en";
     const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
     if (isTestRunning) {
         pillEta.textContent = `${t.matrixEst}: ${formatCountdown(remainingEtaSec)}`;
     } else {
-        const locsCount = document.querySelectorAll(".cb-location:checked").length;
-        const portsCount = document.querySelectorAll('[class*="cb-port-"]:checked').length;
-        const totalTests = totalTestsOverride !== null ? totalTestsOverride : (locsCount * portsCount);
+        const locsCount = document.querySelectorAll(
+            ".cb-location:checked",
+        ).length;
+        const portsCount = document.querySelectorAll(
+            '[class*="cb-port-"]:checked',
+        ).length;
+        const totalTests =
+            totalTestsOverride !== null
+                ? totalTestsOverride
+                : locsCount * portsCount;
         if (totalTests === 0) {
             pillEta.textContent = `${t.matrixEst}: ~0m`;
             return;
         }
         const { avgPerTest, maxPerTest } = getTimingParams();
         const avgMin = Math.max(1, Math.round((totalTests * avgPerTest) / 60));
-        const maxMin = Math.max(avgMin, Math.round((totalTests * maxPerTest) / 60));
-        pillEta.textContent = avgMin === maxMin ? `${t.matrixEst}: ~${avgMin}m` : `${t.matrixEst}: ~${avgMin}m–${maxMin}m`;
+        const maxMin = Math.max(
+            avgMin,
+            Math.round((totalTests * maxPerTest) / 60),
+        );
+        pillEta.textContent =
+            avgMin === maxMin
+                ? `${t.matrixEst}: ~${avgMin}m`
+                : `${t.matrixEst}: ~${avgMin}m–${maxMin}m`;
     }
 }
 
@@ -461,7 +536,7 @@ function syncCountdown(tested, total) {
     if (!isTestRunning) return;
     const pillText = document.getElementById("floatingMatrixText");
     if (pillText) {
-        const lang = localStorage.getItem("ws_lang") || "en";
+        const lang = uiSettings.getItem("ws_lang") || "en";
         const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
         pillText.textContent = `${tested} / ${total} ${t.matrixTests}`;
     }
@@ -487,14 +562,17 @@ function updateFloatingMatrix() {
     if (isTestRunning) return;
     const pillText = document.getElementById("floatingMatrixText");
     if (!pillText) return;
-    const lang = localStorage.getItem("ws_lang") || "en";
+    const lang = uiSettings.getItem("ws_lang") || "en";
     const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
 
     const locsCount = document.querySelectorAll(".cb-location:checked").length;
-    const activeProtos = Object.keys(VALID_PROTOCOLS).filter(proto =>
-        document.querySelectorAll(`.cb-port-${proto}:checked`).length > 0
+    const activeProtos = Object.keys(VALID_PROTOCOLS).filter(
+        (proto) =>
+            document.querySelectorAll(`.cb-port-${proto}:checked`).length > 0,
     ).length;
-    const portsCount = document.querySelectorAll('[class*="cb-port-"]:checked').length;
+    const portsCount = document.querySelectorAll(
+        '[class*="cb-port-"]:checked',
+    ).length;
     const totalTests = locsCount * portsCount;
 
     remainingEtaSec = totalTests * getPerTestSeconds();
@@ -503,12 +581,19 @@ function updateFloatingMatrix() {
 }
 
 function updateProtocolDependentGuards() {
-    const lang = localStorage.getItem("ws_lang") || "en";
+    const lang = uiSettings.getItem("ws_lang") || "en";
     const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
-    const hasChecked = (proto) => document.querySelectorAll(`.cb-port-${proto}:checked`).length > 0;
+    const hasChecked = (proto) =>
+        document.querySelectorAll(`.cb-port-${proto}:checked`).length > 0;
     const anyChecked = Object.keys(VALID_PROTOCOLS).some(hasChecked);
-    const hasSNIProto = !anyChecked || hasChecked("stealth") || hasChecked("wstunnel");
-    const hasTweakProto = !anyChecked || hasChecked("wireguard") || hasChecked("udp") || hasChecked("tcp") || hasChecked("stealth");
+    const hasSNIProto =
+        !anyChecked || hasChecked("stealth") || hasChecked("wstunnel");
+    const hasTweakProto =
+        !anyChecked ||
+        hasChecked("wireguard") ||
+        hasChecked("udp") ||
+        hasChecked("tcp") ||
+        hasChecked("stealth");
 
     const sniContainer = document.getElementById("sniContainer");
     const customSniInput = document.getElementById("customSni");
@@ -517,7 +602,9 @@ function updateProtocolDependentGuards() {
         sniContainer.classList.toggle("is-proto-disabled", !hasSNIProto);
         customSniInput.disabled = !hasSNIProto;
         if (sniHint) {
-            sniHint.textContent = hasSNIProto ? t.sniActiveNote : t.sniDisabledNote;
+            sniHint.textContent = hasSNIProto
+                ? t.sniActiveNote
+                : t.sniDisabledNote;
         }
     }
 
@@ -546,7 +633,7 @@ function computeNodeScore(item) {
     const down = item.download || 0;
     const up = item.upload || 0;
     const ping = item.ping > 0 ? item.ping : 2000;
-    return (down * 10) + (up * 4) - (ping / 50);
+    return down * 10 + up * 4 - ping / 50;
 }
 
 function buildVerifiedRow(item) {
@@ -554,17 +641,36 @@ function buildVerifiedRow(item) {
     row.className = "row-success";
 
     const pingVal = item.ping > 0 ? `${Math.round(item.ping)} ms` : "--";
-    const safeJitter = (item.jitter >= 0 && item.jitter <= 60000) ? Math.round(item.jitter) : 0;
+    const safeJitter =
+        item.jitter >= 0 && item.jitter <= 60000 ? Math.round(item.jitter) : 0;
     const jitterVal = item.ping > 0 ? `${safeJitter} ms` : "--";
-    const downVal = item.download > 0 ? `${item.download.toFixed(2)} Mbps` : "--";
-    const upVal = item.upload > 0 ? `${item.upload.toFixed(2)} Mbps` : (item.upload === 0 ? "0.00 Mbps" : "--");
-    const timeVal = item.timestamp ? (item.timestamp.split(" ")[1] || item.timestamp) : new Date().toLocaleTimeString();
-    const presetVal = item.antiCensorshipMode && item.antiCensorshipMode !== "-" && item.antiCensorshipMode !== "None" ? item.antiCensorshipMode : "-";
-    const sniVal = item.customSni && item.customSni !== "-" ? item.customSni : "-";
-    const nickHtml = item.location ? ` <span style="color:#58a6ff; font-size:0.73rem;">(${escapeHtml(item.location)})</span>` : "";
+    const downVal =
+        item.download > 0 ? `${item.download.toFixed(2)} Mbps` : "--";
+    const upVal =
+        item.upload > 0
+            ? `${item.upload.toFixed(2)} Mbps`
+            : item.upload === 0
+              ? "0.00 Mbps"
+              : "--";
+    const timeVal = item.timestamp
+        ? item.timestamp.split(" ")[1] || item.timestamp
+        : new Date().toLocaleTimeString();
+    const presetVal =
+        item.antiCensorshipMode &&
+        item.antiCensorshipMode !== "-" &&
+        item.antiCensorshipMode !== "None"
+            ? item.antiCensorshipMode
+            : "-";
+    const sniVal =
+        item.customSni && item.customSni !== "-" ? item.customSni : "-";
+    const nickHtml = item.location
+        ? ` <span style="color:#58a6ff; font-size:0.73rem;">(${escapeHtml(item.location)})</span>`
+        : "";
 
     const cc = countryCodeToFlag(item.countryCode);
-    const badgeHtml = cc ? `<span class="country-code-badge">${escapeHtml(cc)}</span>` : "";
+    const badgeHtml = cc
+        ? `<span class="country-code-badge">${escapeHtml(cc)}</span>`
+        : "";
     row.innerHTML = `
         <td class="cell-loc">${badgeHtml}<span>${escapeHtml(item.country || "")}</span> <span style="color:#8b949e; font-size:0.75rem;">${escapeHtml(item.city || "")}</span>${nickHtml}</td>
         <td class="cell-proto">${escapeHtml(item.protocol)}:${item.port}</td>
@@ -580,13 +686,16 @@ function buildVerifiedRow(item) {
 }
 
 function getSortedVerifiedNodes() {
-    const sortVal = document.getElementById("nodesSortSelect")?.value || "time-desc";
+    const sortVal =
+        document.getElementById("nodesSortSelect")?.value || "time-desc";
     const copy = [...verifiedNodesList];
     switch (sortVal) {
         case "time-asc":
             return copy.sort((a, b) => (a._seq || 0) - (b._seq || 0));
         case "best":
-            return copy.sort((a, b) => computeNodeScore(b) - computeNodeScore(a));
+            return copy.sort(
+                (a, b) => computeNodeScore(b) - computeNodeScore(a),
+            );
         case "download":
             return copy.sort((a, b) => (b.download || 0) - (a.download || 0));
         case "time-desc":
@@ -607,7 +716,7 @@ function renderVerifiedNodesTable() {
         return;
     }
     if (emptyState) emptyState.style.display = "none";
-    sorted.forEach(item => tableBody.appendChild(buildVerifiedRow(item)));
+    sorted.forEach((item) => tableBody.appendChild(buildVerifiedRow(item)));
 }
 
 function appendConnectedRow(item) {
@@ -639,12 +748,16 @@ function resetConnectedTable() {
 }
 
 function updateProtocolsSummary() {
-    const activeProtos = Object.keys(VALID_PROTOCOLS).filter(proto => {
-        return document.querySelectorAll(`.cb-port-${proto}:checked`).length > 0;
+    const activeProtos = Object.keys(VALID_PROTOCOLS).filter((proto) => {
+        return (
+            document.querySelectorAll(`.cb-port-${proto}:checked`).length > 0
+        );
     });
     const allPorts = document.querySelectorAll('[class*="cb-port-"]');
-    const checkedPorts = document.querySelectorAll('[class*="cb-port-"]:checked');
-    
+    const checkedPorts = document.querySelectorAll(
+        '[class*="cb-port-"]:checked',
+    );
+
     const masterCb = document.getElementById("cbSelectAllProtocols");
     const badge = document.getElementById("protocolsCountBadge");
 
@@ -670,26 +783,26 @@ function initProtocols() {
     const container = document.getElementById("protocolPortsContainer");
     if (!container) return;
     container.innerHTML = "";
-    
-    Object.keys(VALID_PROTOCOLS).forEach(proto => {
+
+    Object.keys(VALID_PROTOCOLS).forEach((proto) => {
         const box = document.createElement("div");
         box.className = "protocol-box";
-        
+
         const header = document.createElement("label");
         header.className = "protocol-header";
         const cbProto = document.createElement("input");
         cbProto.type = "checkbox";
         cbProto.value = proto;
         cbProto.className = "cb-proto";
-        const isProtoActive = (proto === "stealth" || proto === "wstunnel");
+        const isProtoActive = proto === "stealth" || proto === "wstunnel";
         cbProto.checked = isProtoActive;
-        
+
         header.appendChild(cbProto);
         header.appendChild(document.createTextNode(" " + proto.toUpperCase()));
-        
+
         const grid = document.createElement("div");
         grid.className = "ports-grid";
-        
+
         VALID_PROTOCOLS[proto].forEach((port, idx) => {
             const lbl = document.createElement("label");
             const cbPort = document.createElement("input");
@@ -701,16 +814,21 @@ function initProtocols() {
             } else {
                 cbPort.checked = false;
             }
-            
+
             lbl.appendChild(cbPort);
             lbl.appendChild(document.createTextNode(" " + port));
             grid.appendChild(lbl);
 
             cbPort.addEventListener("change", () => {
-                const totalPorts = grid.querySelectorAll(`.cb-port-${proto}`).length;
-                const activePorts = grid.querySelectorAll(`.cb-port-${proto}:checked`).length;
-                cbProto.checked = (activePorts === totalPorts);
-                cbProto.indeterminate = (activePorts > 0 && activePorts < totalPorts);
+                const totalPorts = grid.querySelectorAll(
+                    `.cb-port-${proto}`,
+                ).length;
+                const activePorts = grid.querySelectorAll(
+                    `.cb-port-${proto}:checked`,
+                ).length;
+                cbProto.checked = activePorts === totalPorts;
+                cbProto.indeterminate =
+                    activePorts > 0 && activePorts < totalPorts;
                 updateSniFieldState();
                 updateProtocolsSummary();
             });
@@ -718,12 +836,14 @@ function initProtocols() {
 
         cbProto.addEventListener("change", (e) => {
             const isChecked = e.target.checked;
-            grid.querySelectorAll(`.cb-port-${proto}`).forEach(p => p.checked = isChecked);
+            grid.querySelectorAll(`.cb-port-${proto}`).forEach(
+                (p) => (p.checked = isChecked),
+            );
             cbProto.indeterminate = false;
             updateSniFieldState();
             updateProtocolsSummary();
         });
-        
+
         box.appendChild(header);
         box.appendChild(grid);
         container.appendChild(box);
@@ -733,11 +853,13 @@ function initProtocols() {
     if (masterCb) {
         masterCb.addEventListener("change", (e) => {
             const isChecked = e.target.checked;
-            document.querySelectorAll(".cb-proto").forEach(p => {
+            document.querySelectorAll(".cb-proto").forEach((p) => {
                 p.checked = isChecked;
                 p.indeterminate = false;
             });
-            document.querySelectorAll('[class*="cb-port-"]').forEach(p => p.checked = isChecked);
+            document
+                .querySelectorAll('[class*="cb-port-"]')
+                .forEach((p) => (p.checked = isChecked));
             updateSniFieldState();
             updateProtocolsSummary();
         });
@@ -764,13 +886,15 @@ async function loadAmneziaConfigs(forceOnline = false) {
         if (configs && configs.length > 0) {
             const currentVal = select.value;
             select.innerHTML = "";
-            configs.forEach(cfg => {
+            configs.forEach((cfg) => {
                 const opt = document.createElement("option");
                 opt.value = cfg.name;
                 opt.innerText = cfg.name;
                 select.appendChild(opt);
             });
-            if (currentVal) select.value = currentVal;
+            if (![...select.options].some((o) => o.value === currentVal))
+                select.add(new Option(currentVal || "—", currentVal));
+            select.value = currentVal;
         }
     } catch (e) {
         logMsg("Failed to load Amnezia configs: " + e, "log-error");
@@ -792,28 +916,39 @@ async function fetchLocations(forceOnline = false) {
         const treeContainer = document.getElementById("locationTree");
         if (!treeContainer) return;
 
-        treeContainer.innerHTML = "<div style='padding:10px; color:#888;'>Loading locations...</div>";
-        
+        treeContainer.innerHTML =
+            "<div style='padding:10px; color:#888;'>Loading locations...</div>";
+
         let locs = [];
         if (forceOnline) {
-            logMsg("Fetching server locations from live Windscribe API...", "log-info");
+            logMsg(
+                "Fetching server locations from live Windscribe API...",
+                "log-info",
+            );
             locs = await window.go.main.App.RefreshLocations();
-            logMsg(`Updated ${locs.length} locations from live network!`, "log-success");
+            logMsg(
+                `Updated ${locs.length} locations from live network!`,
+                "log-success",
+            );
         } else {
             locs = await window.go.main.App.GetAllLocations();
         }
 
         treeContainer.innerHTML = "";
-        
+
         if (!locs || locs.length === 0) {
-            treeContainer.innerHTML = "<div style='padding:10px; color:#da3633;'>Failed to load locations.</div>";
-            showGlobalErrorModal("Locations Unavailable", "Could not retrieve server locations from the Windscribe API or local cache. Check your internet connection or connect once and click Refresh.");
+            treeContainer.innerHTML =
+                "<div style='padding:10px; color:#da3633;'>Failed to load locations.</div>";
+            showGlobalErrorModal(
+                "Locations Unavailable",
+                "Could not retrieve server locations from the Windscribe API or local cache. Check your internet connection or connect once and click Refresh.",
+            );
             return;
         }
 
         // Group by Continent -> Country (Region) -> Location
         const tree = {};
-        locs.forEach(loc => {
+        locs.forEach((loc) => {
             const cont = loc.continent || "Other";
             const reg = loc.region || "Other";
             if (!tree[cont]) tree[cont] = {};
@@ -822,148 +957,192 @@ async function fetchLocations(forceOnline = false) {
         });
 
         for (const [continent, countries] of Object.entries(tree)) {
-            const contDiv = document.createElement('div');
-            contDiv.className = 'tree-continent';
-            
-            const contHeader = document.createElement('div');
-            contHeader.className = 'tree-continent-header';
-            
-            const contIcon = document.createElement('span');
-            contIcon.className = 'tree-icon';
-            contIcon.innerText = '▶';
-            
-            const contCb = document.createElement('input');
-            contCb.type = 'checkbox';
-            contCb.className = 'cb-continent';
+            const contDiv = document.createElement("div");
+            contDiv.className = "tree-continent";
+
+            const contHeader = document.createElement("div");
+            contHeader.className = "tree-continent-header";
+
+            const contIcon = document.createElement("span");
+            contIcon.className = "tree-icon";
+            contIcon.innerText = "▶";
+
+            const contCb = document.createElement("input");
+            contCb.type = "checkbox";
+            contCb.className = "cb-continent";
             contCb.value = continent;
-            
+
             contHeader.appendChild(contIcon);
             contHeader.appendChild(contCb);
             contHeader.appendChild(document.createTextNode(` ${continent}`));
-            
-            const countriesDiv = document.createElement('div');
-            countriesDiv.className = 'tree-countries';
-            
+
+            const countriesDiv = document.createElement("div");
+            countriesDiv.className = "tree-countries";
+
             contHeader.onclick = (e) => {
-                if (e.target === contCb) return; 
-                const isOpen = countriesDiv.style.display === 'block';
-                countriesDiv.style.display = isOpen ? 'none' : 'block';
-                contIcon.className = isOpen ? 'tree-icon' : 'tree-icon open';
+                if (e.target === contCb) return;
+                const isOpen = countriesDiv.style.display === "block";
+                countriesDiv.style.display = isOpen ? "none" : "block";
+                contIcon.className = isOpen ? "tree-icon" : "tree-icon open";
             };
-            
+
             // Add countries
             for (const [country, locations] of Object.entries(countries)) {
-                const countryDiv = document.createElement('div');
-                countryDiv.className = 'tree-country';
-                
-                const countryHeader = document.createElement('div');
-                countryHeader.className = 'tree-country-header';
-                
-                const cIcon = document.createElement('span');
-                cIcon.className = 'tree-icon';
-                cIcon.innerText = '▶';
-                
-                const cCb = document.createElement('input');
-                cCb.type = 'checkbox';
-                cCb.className = 'cb-country';
+                const countryDiv = document.createElement("div");
+                countryDiv.className = "tree-country";
+
+                const countryHeader = document.createElement("div");
+                countryHeader.className = "tree-country-header";
+
+                const cIcon = document.createElement("span");
+                cIcon.className = "tree-icon";
+                cIcon.innerText = "▶";
+
+                const cCb = document.createElement("input");
+                cCb.type = "checkbox";
+                cCb.className = "cb-country";
                 cCb.dataset.continent = continent;
                 cCb.value = country;
-                
+
                 countryHeader.appendChild(cIcon);
                 countryHeader.appendChild(cCb);
                 const cCode = countryCodeToFlag(locations[0]?.countryCode);
                 if (cCode) {
-                    const cBadge = document.createElement('span');
-                    cBadge.className = 'country-code-badge';
+                    const cBadge = document.createElement("span");
+                    cBadge.className = "country-code-badge";
                     cBadge.textContent = cCode;
-                    countryHeader.appendChild(document.createTextNode(' '));
+                    countryHeader.appendChild(document.createTextNode(" "));
                     countryHeader.appendChild(cBadge);
                 }
-                countryHeader.appendChild(document.createTextNode(` ${country}`));
-                
-                const locsDiv = document.createElement('div');
-                locsDiv.className = 'tree-locations';
-                
+                countryHeader.appendChild(
+                    document.createTextNode(` ${country}`),
+                );
+
+                const locsDiv = document.createElement("div");
+                locsDiv.className = "tree-locations";
+
                 countryHeader.onclick = (e) => {
-                    if (e.target === cCb) return; 
-                    const isOpen = locsDiv.style.display === 'block';
-                    locsDiv.style.display = isOpen ? 'none' : 'block';
-                    cIcon.className = isOpen ? 'tree-icon' : 'tree-icon open';
+                    if (e.target === cCb) return;
+                    const isOpen = locsDiv.style.display === "block";
+                    locsDiv.style.display = isOpen ? "none" : "block";
+                    cIcon.className = isOpen ? "tree-icon" : "tree-icon open";
                 };
-                
+
                 // Add locations
-                locations.forEach(loc => {
-                    const locDiv = document.createElement('label');
-                    locDiv.className = 'tree-location';
-                    locDiv.dataset.search = `${continent} ${country} ${loc.city} ${loc.location}`.toLowerCase();
-                    
-                    const lCb = document.createElement('input');
-                    lCb.type = 'checkbox';
-                    lCb.className = 'cb-location';
+                locations.forEach((loc) => {
+                    const locDiv = document.createElement("label");
+                    locDiv.className = "tree-location";
+                    locDiv.dataset.search =
+                        `${continent} ${country} ${loc.city} ${loc.location}`.toLowerCase();
+
+                    const lCb = document.createElement("input");
+                    lCb.type = "checkbox";
+                    lCb.className = "cb-location";
                     lCb.dataset.continent = continent;
                     lCb.dataset.country = country;
                     lCb.dataset.city = loc.city;
                     lCb.value = loc.location;
-                    
+
                     locDiv.appendChild(lCb);
-                    locDiv.appendChild(document.createTextNode(` ${loc.city} (${loc.location})`));
-                    
+                    locDiv.appendChild(
+                        document.createTextNode(
+                            ` ${loc.city} (${loc.location})`,
+                        ),
+                    );
+
                     locsDiv.appendChild(locDiv);
-                    
+
                     // Cascade from location up
-                    lCb.addEventListener('change', () => {
-                        const allLocs = locsDiv.querySelectorAll('.cb-location');
-                        const checkedLocs = locsDiv.querySelectorAll('.cb-location:checked');
-                        cCb.checked = (allLocs.length === checkedLocs.length);
-                        cCb.indeterminate = (checkedLocs.length > 0 && checkedLocs.length < allLocs.length);
-                        
-                        const allCountries = countriesDiv.querySelectorAll('.cb-country');
-                        const checkedCountries = countriesDiv.querySelectorAll('.cb-country:checked');
-                        contCb.checked = (allCountries.length === checkedCountries.length);
-                        contCb.indeterminate = (checkedCountries.length > 0 && checkedCountries.length < allCountries.length);
+                    lCb.addEventListener("change", () => {
+                        const allLocs =
+                            locsDiv.querySelectorAll(".cb-location");
+                        const checkedLocs = locsDiv.querySelectorAll(
+                            ".cb-location:checked",
+                        );
+                        cCb.checked = allLocs.length === checkedLocs.length;
+                        cCb.indeterminate =
+                            checkedLocs.length > 0 &&
+                            checkedLocs.length < allLocs.length;
+
+                        const allCountries =
+                            countriesDiv.querySelectorAll(".cb-country");
+                        const checkedCountries = countriesDiv.querySelectorAll(
+                            ".cb-country:checked",
+                        );
+                        contCb.checked =
+                            allCountries.length === checkedCountries.length;
+                        contCb.indeterminate =
+                            checkedCountries.length > 0 &&
+                            checkedCountries.length < allCountries.length;
                     });
                 });
-                
+
                 // Cascade from country down
-                cCb.addEventListener('change', (e) => {
-                    locsDiv.querySelectorAll('.cb-location').forEach(cb => cb.checked = e.target.checked);
-                    
-                    const allCountries = countriesDiv.querySelectorAll('.cb-country');
-                    const checkedCountries = countriesDiv.querySelectorAll('.cb-country:checked');
-                    contCb.checked = (allCountries.length === checkedCountries.length);
-                    contCb.indeterminate = (checkedCountries.length > 0 && checkedCountries.length < allCountries.length);
+                cCb.addEventListener("change", (e) => {
+                    locsDiv
+                        .querySelectorAll(".cb-location")
+                        .forEach((cb) => (cb.checked = e.target.checked));
+
+                    const allCountries =
+                        countriesDiv.querySelectorAll(".cb-country");
+                    const checkedCountries = countriesDiv.querySelectorAll(
+                        ".cb-country:checked",
+                    );
+                    contCb.checked =
+                        allCountries.length === checkedCountries.length;
+                    contCb.indeterminate =
+                        checkedCountries.length > 0 &&
+                        checkedCountries.length < allCountries.length;
                 });
-                
+
                 countryDiv.appendChild(countryHeader);
                 countryDiv.appendChild(locsDiv);
                 countriesDiv.appendChild(countryDiv);
             }
-            
+
             // Cascade from continent down
-            contCb.addEventListener('change', (e) => {
-                countriesDiv.querySelectorAll('.cb-country, .cb-location').forEach(cb => {
-                    cb.checked = e.target.checked;
-                    cb.indeterminate = false;
-                });
+            contCb.addEventListener("change", (e) => {
+                countriesDiv
+                    .querySelectorAll(".cb-country, .cb-location")
+                    .forEach((cb) => {
+                        cb.checked = e.target.checked;
+                        cb.indeterminate = false;
+                    });
             });
-            
+
             contDiv.appendChild(contHeader);
             contDiv.appendChild(countriesDiv);
             treeContainer.appendChild(contDiv);
         }
     } catch (e) {
         logMsg("Failed to fetch locations: " + e, "log-error");
-        showGlobalErrorModal("Locations Fetch Error", "Failed to load locations: " + e);
+        showGlobalErrorModal(
+            "Locations Fetch Error",
+            "Failed to load locations: " + e,
+        );
     }
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+    try {
+        await uiSettings.init();
+    } catch (err) {
+        console.error("Settings load failed", err);
+    }
     initCountryAndIspSelectors();
 
+    let isMac = false;
+    let clientBaseline = null;
     // Query OS from backend to customize supported protocols (e.g. Linux does not support IKEv2)
     try {
-        if (window.go && window.go.main && window.go.main.App && window.go.main.App.GetOS) {
+        if (
+            window.go &&
+            window.go.main &&
+            window.go.main.App &&
+            window.go.main.App.GetOS
+        ) {
             const currentOS = await window.go.main.App.GetOS();
+            isMac = currentOS === "darwin";
             if (currentOS === "linux") {
                 delete VALID_PROTOCOLS["ikev2"];
             }
@@ -983,52 +1162,97 @@ document.addEventListener("DOMContentLoaded", async () => {
     const masterInjection = document.getElementById("masterInjection");
     const manualModeBanner = document.getElementById("manualModeBanner");
     if (masterInjection) {
+        if (manualModeBanner)
+            manualModeBanner.style.display = masterInjection.checked
+                ? "none"
+                : "block";
         masterInjection.addEventListener("change", () => {
             if (manualModeBanner) {
-                manualModeBanner.style.display = masterInjection.checked ? "none" : "block";
+                manualModeBanner.style.display = masterInjection.checked
+                    ? "none"
+                    : "block";
             }
         });
     }
 
-    const btnReadClientSettings = document.getElementById("btnReadClientSettings");
+    const btnReadClientSettings = document.getElementById(
+        "btnReadClientSettings",
+    );
     if (btnReadClientSettings) {
-        btnReadClientSettings.addEventListener("click", async () => {
+        const readSettings = async () => {
             btnReadClientSettings.disabled = true;
             const origText = btnReadClientSettings.innerText;
             btnReadClientSettings.innerText = "⏳ Reading Windscribe...";
             try {
                 const snap = await window.go.main.App.ReadClientSettings();
                 if (snap) {
-                    if (snap.protocolTweaksMode && document.getElementById("protocolTweaksMode")) {
-                        document.getElementById("protocolTweaksMode").value = snap.protocolTweaksMode;
+                    if (
+                        snap.protocolTweaksMode &&
+                        document.getElementById("protocolTweaksMode")
+                    ) {
+                        document.getElementById("protocolTweaksMode").value =
+                            snap.protocolTweaksMode;
                         updateTweaksState();
                     }
-                    if (snap.amneziaConfig && document.getElementById("amneziaConfig")) {
-                        document.getElementById("amneziaConfig").value = snap.amneziaConfig;
+                    if (isMac) clientBaseline = snap;
+                    if (isMac || snap.amneziaConfig) {
+                        const select = document.getElementById("amneziaConfig");
+                        if (
+                            ![...select.options].some(
+                                (o) => o.value === snap.amneziaConfig,
+                            )
+                        )
+                            select.add(
+                                new Option(
+                                    snap.amneziaConfig || "—",
+                                    snap.amneziaConfig,
+                                ),
+                            );
+                        document.getElementById("amneziaConfig").value =
+                            snap.amneziaConfig;
                     }
-                    if (snap.serverRouting && document.getElementById("serverRouting")) {
-                        document.getElementById("serverRouting").value = snap.serverRouting;
+                    if (
+                        snap.serverRouting &&
+                        document.getElementById("serverRouting")
+                    ) {
+                        document.getElementById("serverRouting").value =
+                            snap.serverRouting;
                     }
                     if (document.getElementById("customSni")) {
-                        document.getElementById("customSni").value = snap.customSni || "";
+                        document.getElementById("customSni").value =
+                            snap.customSni || "";
                     }
                     if (document.getElementById("largeTls")) {
-                        document.getElementById("largeTls").checked = !!snap.largeTls;
+                        document.getElementById("largeTls").checked =
+                            !!snap.largeTls;
                     }
-                    if (snap.internalDns && document.getElementById("internalDns")) {
-                        document.getElementById("internalDns").value = snap.internalDns;
+                    if (
+                        snap.internalDns &&
+                        document.getElementById("internalDns")
+                    ) {
+                        document.getElementById("internalDns").value =
+                            snap.internalDns;
                     }
-                    logMsg(`Loaded active Windscribe settings (Tweaks: ${snap.protocolTweaksMode}, Preset: ${snap.amneziaConfig || "-"}, Routing: ${snap.serverRouting}, DNS: ${snap.internalDns}).`, "log-success");
+                    logMsg(
+                        `Loaded active Windscribe settings (Tweaks: ${snap.protocolTweaksMode}, Preset: ${snap.amneziaConfig || "-"}, Routing: ${snap.serverRouting}, DNS: ${snap.internalDns}).`,
+                        "log-success",
+                    );
                 }
             } catch (err) {
-                logMsg(`Could not read Windscribe client settings: ${err}`, "log-error");
+                clientBaseline = null;
+                logMsg(
+                    `Could not read Windscribe client settings: ${err}`,
+                    "log-error",
+                );
             } finally {
                 btnReadClientSettings.disabled = false;
                 btnReadClientSettings.innerText = origText;
             }
-        });
+        };
+        btnReadClientSettings.addEventListener("click", readSettings);
+        if (isMac) await readSettings();
     }
-    
+
     setTimeout(() => {
         loadAmneziaConfigs();
         fetchLocations();
@@ -1042,7 +1266,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             try {
                 await fetchLocations(true);
             } finally {
-                setTimeout(() => btnRefreshLocs.classList.remove("spinning"), 600);
+                setTimeout(
+                    () => btnRefreshLocs.classList.remove("spinning"),
+                    600,
+                );
             }
         });
     }
@@ -1054,7 +1281,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             try {
                 await loadAmneziaConfigs(true);
             } finally {
-                setTimeout(() => btnRefreshAmnezia.classList.remove("spinning"), 600);
+                setTimeout(
+                    () => btnRefreshAmnezia.classList.remove("spinning"),
+                    600,
+                );
             }
         });
     }
@@ -1065,60 +1295,88 @@ document.addEventListener("DOMContentLoaded", async () => {
         locSearch.addEventListener("input", (e) => {
             const queryWords = e.target.value.toLowerCase().trim().split(/\s+/);
             const isSearching = e.target.value.trim().length > 0;
-            
-            document.querySelectorAll(".tree-continent").forEach(contDiv => {
+
+            document.querySelectorAll(".tree-continent").forEach((contDiv) => {
                 let contHasMatch = false;
-                
-                contDiv.querySelectorAll(".tree-country").forEach(countryDiv => {
-                    let countryHasMatch = false;
-                    
-                    countryDiv.querySelectorAll(".tree-location").forEach(loc => {
-                        if (!isSearching) {
-                            loc.style.display = "flex";
-                            countryHasMatch = true;
-                            return;
-                        }
-                        
-                        const text = loc.dataset.search || loc.innerText.toLowerCase();
-                        const isMatch = queryWords.every(word => text.includes(word));
-                        if (isMatch) {
-                            loc.style.display = "flex";
-                            countryHasMatch = true;
-                            contHasMatch = true;
+
+                contDiv
+                    .querySelectorAll(".tree-country")
+                    .forEach((countryDiv) => {
+                        let countryHasMatch = false;
+
+                        countryDiv
+                            .querySelectorAll(".tree-location")
+                            .forEach((loc) => {
+                                if (!isSearching) {
+                                    loc.style.display = "flex";
+                                    countryHasMatch = true;
+                                    return;
+                                }
+
+                                const text =
+                                    loc.dataset.search ||
+                                    loc.innerText.toLowerCase();
+                                const isMatch = queryWords.every((word) =>
+                                    text.includes(word),
+                                );
+                                if (isMatch) {
+                                    loc.style.display = "flex";
+                                    countryHasMatch = true;
+                                    contHasMatch = true;
+                                } else {
+                                    loc.style.display = "none";
+                                }
+                            });
+
+                        if (isSearching) {
+                            countryDiv.style.display = countryHasMatch
+                                ? "block"
+                                : "none";
+                            const locsDiv =
+                                countryDiv.querySelector(".tree-locations");
+                            if (locsDiv)
+                                locsDiv.style.display = countryHasMatch
+                                    ? "block"
+                                    : "none";
+
+                            const cIcon =
+                                countryDiv.querySelector(".tree-icon");
+                            if (cIcon)
+                                cIcon.className = countryHasMatch
+                                    ? "tree-icon open"
+                                    : "tree-icon";
                         } else {
-                            loc.style.display = "none";
+                            countryDiv.style.display = "block";
+                            const locsDiv =
+                                countryDiv.querySelector(".tree-locations");
+                            if (locsDiv) locsDiv.style.display = "none";
+
+                            const cIcon =
+                                countryDiv.querySelector(".tree-icon");
+                            if (cIcon) cIcon.className = "tree-icon";
                         }
                     });
-                    
-                    if (isSearching) {
-                        countryDiv.style.display = countryHasMatch ? "block" : "none";
-                        const locsDiv = countryDiv.querySelector(".tree-locations");
-                        if (locsDiv) locsDiv.style.display = countryHasMatch ? "block" : "none";
-                        
-                        const cIcon = countryDiv.querySelector(".tree-icon");
-                        if (cIcon) cIcon.className = countryHasMatch ? "tree-icon open" : "tree-icon";
-                    } else {
-                        countryDiv.style.display = "block";
-                        const locsDiv = countryDiv.querySelector(".tree-locations");
-                        if (locsDiv) locsDiv.style.display = "none";
-                        
-                        const cIcon = countryDiv.querySelector(".tree-icon");
-                        if (cIcon) cIcon.className = "tree-icon";
-                    }
-                });
-                
+
                 if (isSearching) {
                     contDiv.style.display = contHasMatch ? "block" : "none";
-                    const countriesDiv = contDiv.querySelector(".tree-countries");
-                    if (countriesDiv) countriesDiv.style.display = contHasMatch ? "block" : "none";
-                    
+                    const countriesDiv =
+                        contDiv.querySelector(".tree-countries");
+                    if (countriesDiv)
+                        countriesDiv.style.display = contHasMatch
+                            ? "block"
+                            : "none";
+
                     const contIcon = contDiv.querySelector(".tree-icon");
-                    if (contIcon) contIcon.className = contHasMatch ? "tree-icon open" : "tree-icon";
+                    if (contIcon)
+                        contIcon.className = contHasMatch
+                            ? "tree-icon open"
+                            : "tree-icon";
                 } else {
                     contDiv.style.display = "block";
-                    const countriesDiv = contDiv.querySelector(".tree-countries");
+                    const countriesDiv =
+                        contDiv.querySelector(".tree-countries");
                     if (countriesDiv) countriesDiv.style.display = "none";
-                    
+
                     const contIcon = contDiv.querySelector(".tree-icon");
                     if (contIcon) contIcon.className = "tree-icon";
                 }
@@ -1132,7 +1390,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const btnExportExcel = document.getElementById("btnExportExcel");
     const btnOpenExcel = document.getElementById("btnOpenExcel");
     const excelToast = document.getElementById("excelToast");
-    
+
     // Log & Table Tab Switching
     const tabLiveTable = document.getElementById("tabLiveTable");
     const tabLiveConsole = document.getElementById("tabLiveConsole");
@@ -1178,23 +1436,39 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 
-    document.getElementById("btnSelectAllLocs").addEventListener("click", () => {
-        document.querySelectorAll(".cb-location").forEach(cb => cb.checked = true);
-        document.querySelectorAll(".cb-country").forEach(cb => cb.checked = true);
-        document.querySelectorAll(".cb-continent").forEach(cb => cb.checked = true);
-        updateFloatingMatrix();
-    });
-    
+    document
+        .getElementById("btnSelectAllLocs")
+        .addEventListener("click", () => {
+            document
+                .querySelectorAll(".cb-location")
+                .forEach((cb) => (cb.checked = true));
+            document
+                .querySelectorAll(".cb-country")
+                .forEach((cb) => (cb.checked = true));
+            document
+                .querySelectorAll(".cb-continent")
+                .forEach((cb) => (cb.checked = true));
+            updateFloatingMatrix();
+        });
+
     document.getElementById("btnClearLocs").addEventListener("click", () => {
-        document.querySelectorAll(".cb-location").forEach(cb => cb.checked = false);
-        document.querySelectorAll(".cb-country").forEach(cb => { cb.checked = false; cb.indeterminate = false; });
-        document.querySelectorAll(".cb-continent").forEach(cb => { cb.checked = false; cb.indeterminate = false; });
+        document
+            .querySelectorAll(".cb-location")
+            .forEach((cb) => (cb.checked = false));
+        document.querySelectorAll(".cb-country").forEach((cb) => {
+            cb.checked = false;
+            cb.indeterminate = false;
+        });
+        document.querySelectorAll(".cb-continent").forEach((cb) => {
+            cb.checked = false;
+            cb.indeterminate = false;
+        });
         updateFloatingMatrix();
     });
 
     const selMode = document.getElementById("selectionMode");
     const locsWrapper = document.getElementById("locationsWrapper");
-    
+
     selMode.addEventListener("change", (e) => {
         if (e.target.value === "manual" || e.target.value === "discovery") {
             locsWrapper.style.display = "block";
@@ -1206,59 +1480,83 @@ document.addEventListener("DOMContentLoaded", async () => {
     function collectTestConfig(isResume = false) {
         const selectionMode = document.getElementById("selectionMode").value;
         const selectedLocations = [];
-        
+
         if (selectionMode === "manual" || selectionMode === "discovery") {
-            document.querySelectorAll(".cb-location:checked").forEach(cb => {
+            document.querySelectorAll(".cb-location:checked").forEach((cb) => {
                 selectedLocations.push({
                     location: cb.value,
                     city: cb.dataset.city || "",
                     region: cb.dataset.country || "",
                     continent: cb.dataset.continent || "",
-                    display: `${cb.dataset.country} - ${cb.dataset.city} (${cb.value})`
+                    display: `${cb.dataset.country} - ${cb.dataset.city} (${cb.value})`,
                 });
             });
             if (!isResume && selectedLocations.length === 0) {
-                showErrorModal("No Locations Selected", "Please select at least one location before starting the test.");
+                showErrorModal(
+                    "No Locations Selected",
+                    "Please select at least one location before starting the test.",
+                );
                 return null;
             }
         }
 
         const protocolPorts = {};
-        Object.keys(VALID_PROTOCOLS).forEach(proto => {
-            const protoCb = document.querySelector(`.cb-proto[value="${proto}"]`);
+        Object.keys(VALID_PROTOCOLS).forEach((proto) => {
+            const protoCb = document.querySelector(
+                `.cb-proto[value="${proto}"]`,
+            );
             if (protoCb && !protoCb.checked && !protoCb.indeterminate) {
                 return; // Protocol is explicitly disabled
             }
             const ports = [];
-            document.querySelectorAll(`.cb-port-${proto}:checked`).forEach(pCb => ports.push(parseInt(pCb.value)));
+            document
+                .querySelectorAll(`.cb-port-${proto}:checked`)
+                .forEach((pCb) => ports.push(parseInt(pCb.value)));
             if (ports.length > 0) protocolPorts[proto] = ports;
         });
 
         if (!isResume && Object.keys(protocolPorts).length === 0) {
-            showErrorModal("No Protocols Selected", "Please select at least one protocol & port combination.");
+            showErrorModal(
+                "No Protocols Selected",
+                "Please select at least one protocol & port combination.",
+            );
             return null;
         }
 
         const countryElem = document.getElementById("networkCountry");
         const ispElem = document.getElementById("networkIsp");
-        const countryVal = (countryElem && countryElem.value !== "__custom__") ? countryElem.value : lastValidCountry;
-        const ispName = (ispElem && ispElem.value !== "__custom__") ? ispElem.value : lastValidIsp;
-        const ispVal = countryVal ? `${countryVal} - ${ispName}` : ispName;
+        const countryVal =
+            countryElem && countryElem.value !== "__custom__"
+                ? countryElem.value
+                : lastValidCountry;
+        const ispName =
+            ispElem && ispElem.value !== "__custom__"
+                ? ispElem.value
+                : lastValidIsp;
+        const ispVal = [countryVal, ispName].filter(Boolean).join(" - ");
 
         const masterInjectionElem = document.getElementById("masterInjection");
-        const protocolTweaksModeElem = document.getElementById("protocolTweaksMode");
-        const tweakModeVal = protocolTweaksModeElem ? protocolTweaksModeElem.value : "Enabled";
+        const protocolTweaksModeElem =
+            document.getElementById("protocolTweaksMode");
+        const tweakModeVal = protocolTweaksModeElem
+            ? protocolTweaksModeElem.value
+            : "Enabled";
         const customSniElem = document.getElementById("customSni");
         let customSniVal = customSniElem ? customSniElem.value.trim() : "";
-        if (customSniVal === "example.com") customSniVal = "";
+        if (!isMac && customSniVal === "example.com") customSniVal = "";
 
         return {
+            clientBaseline,
             selectedLocations: selectedLocations,
             protocolPorts: protocolPorts,
-            masterInjection: masterInjectionElem ? masterInjectionElem.checked : true,
+            masterInjection: masterInjectionElem
+                ? masterInjectionElem.checked
+                : true,
             protocolTweaksMode: tweakModeVal,
-            protocolTweaks: (tweakModeVal.toLowerCase() === "enabled"),
-            amneziaConfig: document.getElementById("amneziaConfig") ? document.getElementById("amneziaConfig").value : "Auto",
+            protocolTweaks: tweakModeVal.toLowerCase() === "enabled",
+            amneziaConfig: document.getElementById("amneziaConfig")
+                ? document.getElementById("amneziaConfig").value
+                : "Auto",
             serverRouting: document.getElementById("serverRouting").value,
             customSni: customSniVal,
             largeTls: document.getElementById("largeTls").checked,
@@ -1269,16 +1567,30 @@ document.addEventListener("DOMContentLoaded", async () => {
             testPing: true,
             testDownload: true,
             testUpload: true,
-            timeout: parseInt(document.getElementById("connTimeout").value) || 25,
-            speedWait: parseInt(document.getElementById("speedWait").value) || 3,
-            stabilizeEnabled: document.getElementById("stabilizeEnabled") ? document.getElementById("stabilizeEnabled").checked : true,
-            stabilizeMinBytes: parseInt(document.getElementById("stabilizeMinBytes")?.value) || 250,
-            stabilizeUnit: document.getElementById("stabilizeUnitBtn")?.dataset.unit || "KB",
-            stabilizeTimeout: parseInt(document.getElementById("stabilizeTimeout")?.value) || 30,
-            speedEngine: document.getElementById("speedEngine")?.value || "ookla",
-            shuffleLocations: document.getElementById("shuffleLocations")?.checked || false,
-            shuffleProtocols: document.getElementById("shuffleProtocols")?.checked || false,
-            connectAndHold: document.getElementById("connectAndHold")?.checked || false
+            timeout:
+                parseInt(document.getElementById("connTimeout").value) || 25,
+            speedWait:
+                parseInt(document.getElementById("speedWait").value) || 3,
+            stabilizeEnabled: document.getElementById("stabilizeEnabled")
+                ? document.getElementById("stabilizeEnabled").checked
+                : true,
+            stabilizeMinBytes:
+                parseInt(document.getElementById("stabilizeMinBytes")?.value) ||
+                250,
+            stabilizeUnit:
+                document.getElementById("stabilizeUnitBtn")?.dataset.unit ||
+                "KB",
+            stabilizeTimeout:
+                parseInt(document.getElementById("stabilizeTimeout")?.value) ||
+                30,
+            speedEngine:
+                document.getElementById("speedEngine")?.value || "ookla",
+            shuffleLocations:
+                document.getElementById("shuffleLocations")?.checked || false,
+            shuffleProtocols:
+                document.getElementById("shuffleProtocols")?.checked || false,
+            connectAndHold:
+                document.getElementById("connectAndHold")?.checked || false,
         };
     }
 
@@ -1287,12 +1599,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Handle Live Events from Go Orchestrator
     window.runtime.EventsOn("test_update", (update) => {
         if (update.message) logMsg(update.message, "log-info");
-        
+
         // Append successful connection to real-time table
         if (update.connectedItem) {
             appendConnectedRow(update.connectedItem);
         }
-        
+
         // Reset Cards between tests
         if (update.resetCards) {
             document.getElementById("valPing").innerText = "--";
@@ -1300,11 +1612,14 @@ document.addEventListener("DOMContentLoaded", async () => {
             document.getElementById("valUp").innerText = "--";
         }
 
-        if (update.ping) document.getElementById("valPing").innerText = update.ping;
-        if (update.down) document.getElementById("valDown").innerText = update.down;
+        if (update.ping)
+            document.getElementById("valPing").innerText = update.ping;
+        if (update.down)
+            document.getElementById("valDown").innerText = update.down;
         if (update.up) document.getElementById("valUp").innerText = update.up;
-        if (update.status) document.getElementById("valStatus").innerText = update.status;
-        
+        if (update.status)
+            document.getElementById("valStatus").innerText = update.status;
+
         // Show Excel Ready toast if generated
         if (update.excelPath) {
             lastExcelPath = update.excelPath;
@@ -1317,12 +1632,26 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (update.errorTitle || update.errorMsg) {
             stopCountdown();
-            showErrorModal(update.errorTitle || "Error", update.errorMsg || update.message);
+            showErrorModal(
+                update.errorTitle || "Error",
+                update.errorMsg || update.message,
+            );
         }
 
         if (update.totalCount > 0 && typeof update.testedCount === "number") {
             syncCountdown(update.testedCount, update.totalCount);
         }
+
+        if (
+            isMac &&
+            [
+                "Done",
+                "Stopped",
+                "Connected & Held",
+                "Connected (Paused)",
+            ].includes(update.status)
+        )
+            btnReadClientSettings?.click();
 
         // Handle CanResume state
         if (update.canResume) {
@@ -1338,7 +1667,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             btnStart.disabled = false;
             btnStop.disabled = true;
             btnStop.innerText = "STOP SESSION";
-        } else if (update.status === "Done" || update.status === "Connected & Held" || update.status === "Connected (Paused)") {
+        } else if (
+            update.status === "Done" ||
+            update.status === "Connected & Held" ||
+            update.status === "Connected (Paused)"
+        ) {
             stopCountdown();
             if (btnContinue) btnContinue.style.display = "none";
             btnStart.innerText = "START ANALYZING";
@@ -1358,12 +1691,18 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // Background Sync Event Listeners
     window.runtime.EventsOn("locations_updated", (newLocs) => {
-        logMsg("[Auto-Sync] Received updated locations from Windscribe network.", "log-success");
+        logMsg(
+            "[Auto-Sync] Received updated locations from Windscribe network.",
+            "log-success",
+        );
         fetchLocations(false);
     });
 
     window.runtime.EventsOn("amnezia_updated", (newConfigs) => {
-        logMsg("[Auto-Sync] Received updated Amnezia presets from Windscribe Engine.", "log-success");
+        logMsg(
+            "[Auto-Sync] Received updated Amnezia presets from Windscribe Engine.",
+            "log-success",
+        );
         loadAmneziaConfigs(false);
     });
 
@@ -1388,9 +1727,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.getElementById("valUp").innerText = "--";
         document.getElementById("valStatus").innerText = "Starting...";
         hideExcelToast();
-        
-        logMsg(`Starting Windscribe Analyzer [ISP: ${config.isp}]...`, "log-success");
-        const estTests = (config.selectedLocations?.length || 1) * Object.values(config.protocolPorts || {}).reduce((a, b) => a + b.length, 0);
+
+        logMsg(
+            `Starting Windscribe Analyzer [ISP: ${config.isp}]...`,
+            "log-success",
+        );
+        const estTests =
+            (config.selectedLocations?.length || 1) *
+            Object.values(config.protocolPorts || {}).reduce(
+                (a, b) => a + b.length,
+                0,
+            );
         startCountdown(estTests);
         window.go.main.App.StartTest(config);
     });
@@ -1408,8 +1755,14 @@ document.addEventListener("DOMContentLoaded", async () => {
             document.getElementById("valStatus").innerText = "Resuming...";
             hideExcelToast();
 
-            logMsg("Resuming Windscribe Analyzer with remaining locations...", "log-info");
-            const remCount = parseInt(document.getElementById("remainingCountTxt")?.innerText) || 1;
+            logMsg(
+                "Resuming Windscribe Analyzer with remaining locations...",
+                "log-info",
+            );
+            const remCount =
+                parseInt(
+                    document.getElementById("remainingCountTxt")?.innerText,
+                ) || 1;
             startCountdown(remCount);
             window.go.main.App.StartTest(config);
         });
@@ -1417,29 +1770,36 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // Stop Button Handler
     btnStop.addEventListener("click", () => {
-        logMsg("Stopping test session and disconnecting Windscribe...", "log-error");
+        logMsg(
+            "Stopping test session and disconnecting Windscribe...",
+            "log-error",
+        );
         btnStop.disabled = true;
         btnStop.innerText = "STOPPING...";
         window.go.main.App.StopTest();
     });
 
+    // Both existing Excel buttons save and open the current session report.
+    async function saveAndOpenExcel() {
+        if (!lastExcelPath) return;
+        try {
+            await window.go.main.App.OpenExcelFile(lastExcelPath);
+        } catch (err) {
+            logMsg("Excel report failed: " + err, "log-error");
+        }
+    }
+
     // Open Excel Button in Header
     if (btnExportExcel) {
         btnExportExcel.addEventListener("click", () => {
-            if (lastExcelPath) {
-                logMsg(`Opening Excel report: ${lastExcelPath.split(/[\/\\]/).pop()}`, "log-info");
-                window.go.main.App.OpenExcelFile(lastExcelPath);
-            }
+            saveAndOpenExcel();
         });
     }
 
     // Open Excel Button inside toast
     if (btnOpenExcel) {
         btnOpenExcel.addEventListener("click", () => {
-            if (lastExcelPath) {
-                logMsg(`Opening Excel report: ${lastExcelPath.split(/[\/\\]/).pop()}`, "log-info");
-                window.go.main.App.OpenExcelFile(lastExcelPath);
-            }
+            saveAndOpenExcel();
             hideExcelToast();
         });
     }
@@ -1453,15 +1813,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // Number Stepper Handlers
-    document.querySelectorAll(".step-btn").forEach(btn => {
+    document.querySelectorAll(".step-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
             const targetId = btn.dataset.target;
             const input = document.getElementById(targetId);
             if (!input) return;
             let val = parseInt(input.value) || 0;
             const step = btn.dataset.step === "up" ? 1 : -1;
-            const min = input.hasAttribute("min") ? parseInt(input.getAttribute("min")) : 1;
-            const max = input.hasAttribute("max") ? parseInt(input.getAttribute("max")) : 999;
+            const min = input.hasAttribute("min")
+                ? parseInt(input.getAttribute("min"))
+                : 1;
+            const max = input.hasAttribute("max")
+                ? parseInt(input.getAttribute("max"))
+                : 999;
             val = Math.max(min, Math.min(max, val + step));
             input.value = val;
             updateFloatingMatrix();
@@ -1472,14 +1836,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     const stabilizeEnabled = document.getElementById("stabilizeEnabled");
     const stabilizeUnitBtn = document.getElementById("stabilizeUnitBtn");
     const stabilizeUnitLabel = document.getElementById("stabilizeUnitLabel");
-    const stabilizeControlsRow = document.getElementById("stabilizeControlsRow");
+    const stabilizeControlsRow = document.getElementById(
+        "stabilizeControlsRow",
+    );
     const stabilizeMinBytes = document.getElementById("stabilizeMinBytes");
     const stabilizeTimeout = document.getElementById("stabilizeTimeout");
 
     if (stabilizeUnitBtn) {
         stabilizeUnitBtn.dataset.unit = "KB";
         stabilizeUnitBtn.addEventListener("click", () => {
-            const nextUnit = stabilizeUnitBtn.dataset.unit === "KB" ? "MB" : "KB";
+            const nextUnit =
+                stabilizeUnitBtn.dataset.unit === "KB" ? "MB" : "KB";
             stabilizeUnitBtn.dataset.unit = nextUnit;
             stabilizeUnitBtn.textContent = nextUnit;
             stabilizeUnitBtn.classList.toggle("is-mb", nextUnit === "MB");
@@ -1523,14 +1890,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     if (errorModalOk) errorModalOk.addEventListener("click", hideErrorModal);
-    if (errorModalClose) errorModalClose.addEventListener("click", hideErrorModal);
+    if (errorModalClose)
+        errorModalClose.addEventListener("click", hideErrorModal);
     if (errorModal) {
         errorModal.addEventListener("click", (e) => {
             if (e.target === errorModal) hideErrorModal();
         });
     }
     document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && errorModal && errorModal.style.display === "flex") {
+        if (
+            e.key === "Escape" &&
+            errorModal &&
+            errorModal.style.display === "flex"
+        ) {
             hideErrorModal();
         }
     });
@@ -1557,23 +1929,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // Trigger matrix & protocol guards on selection changes
-    ["connTimeout", "speedWait", "stabilizeTimeout"].forEach(id => {
+    ["connTimeout", "speedWait", "stabilizeTimeout"].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.addEventListener("input", () => updateFloatingMatrix());
     });
     document.addEventListener("change", (e) => {
-        if (e.target && (
-            e.target.classList.contains("cb-location") ||
-            e.target.classList.contains("cb-country") ||
-            e.target.classList.contains("cb-continent") ||
-            e.target.classList.contains("cb-proto") ||
-            e.target.id === "cbSelectAllProtocols" ||
-            e.target.id === "speedEngine" ||
-            e.target.id === "speedWait" ||
-            e.target.id === "connTimeout" ||
-            e.target.id === "stabilizeTimeout" ||
-            Array.from(e.target.classList).some(c => c.startsWith("cb-port-"))
-        )) {
+        if (
+            e.target &&
+            (e.target.classList.contains("cb-location") ||
+                e.target.classList.contains("cb-country") ||
+                e.target.classList.contains("cb-continent") ||
+                e.target.classList.contains("cb-proto") ||
+                e.target.id === "cbSelectAllProtocols" ||
+                e.target.id === "speedEngine" ||
+                e.target.id === "speedWait" ||
+                e.target.id === "connTimeout" ||
+                e.target.id === "stabilizeTimeout" ||
+                Array.from(e.target.classList).some((c) =>
+                    c.startsWith("cb-port-"),
+                ))
+        ) {
             updateFloatingMatrix();
             updateProtocolDependentGuards();
         }
@@ -1585,23 +1960,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     function applyLanguage(langCode) {
         const lang = TRANSLATIONS[langCode] ? langCode : "en";
         const dict = TRANSLATIONS[lang];
-        localStorage.setItem("ws_lang", lang);
+        uiSettings.setItem("ws_lang", lang);
         document.documentElement.dir = dict.dir;
         document.documentElement.lang = lang;
 
-        document.querySelectorAll("[data-i18n]").forEach(el => {
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
             const key = el.getAttribute("data-i18n");
             if (dict[key]) el.textContent = dict[key];
         });
-        document.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
+        document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
             const key = el.getAttribute("data-i18n-placeholder");
             if (dict[key]) el.setAttribute("placeholder", dict[key]);
         });
 
         const btnStartEl = document.getElementById("btnStart");
-        if (btnStartEl && !btnStartEl.disabled) btnStartEl.textContent = dict.startAnalyzing;
+        if (btnStartEl && !btnStartEl.disabled)
+            btnStartEl.textContent = dict.startAnalyzing;
         const btnStopEl = document.getElementById("btnStop");
-        if (btnStopEl && btnStopEl.disabled) btnStopEl.textContent = dict.stopSession;
+        if (btnStopEl && btnStopEl.disabled)
+            btnStopEl.textContent = dict.stopSession;
 
         updateFloatingMatrix();
         updateProtocolDependentGuards();
@@ -1619,25 +1996,36 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const syncCustomCliBox = () => {
         if (!useCustomCliPath || !customCliPathBox) return;
-        customCliPathBox.classList.toggle("is-collapsed", !useCustomCliPath.checked);
-        if (settingsCliPath) settingsCliPath.disabled = !useCustomCliPath.checked;
+        customCliPathBox.classList.toggle(
+            "is-collapsed",
+            !useCustomCliPath.checked,
+        );
+        if (settingsCliPath)
+            settingsCliPath.disabled = !useCustomCliPath.checked;
     };
     if (useCustomCliPath) {
         useCustomCliPath.addEventListener("change", syncCustomCliBox);
     }
 
-    const savedCliEnabled = localStorage.getItem("ws_custom_cli_enabled") === "true";
-    const savedCliPath = localStorage.getItem("ws_custom_cli_path") || "";
-    if (savedCliEnabled && savedCliPath && window.go?.main?.App?.SetCustomCLIPath) {
+    const savedCliEnabled =
+        uiSettings.getItem("ws_custom_cli_enabled") === "true";
+    const savedCliPath = uiSettings.getItem("ws_custom_cli_path") || "";
+    if (
+        savedCliEnabled &&
+        savedCliPath &&
+        window.go?.main?.App?.SetCustomCLIPath
+    ) {
         window.go.main.App.SetCustomCLIPath(savedCliPath);
     }
 
     if (btnOpenSettings && settingsModal) {
         btnOpenSettings.addEventListener("click", async () => {
-            const enabled = localStorage.getItem("ws_custom_cli_enabled") === "true";
+            const enabled =
+                uiSettings.getItem("ws_custom_cli_enabled") === "true";
             if (useCustomCliPath) useCustomCliPath.checked = enabled;
             if (settingsCliPath) {
-                let currentPath = localStorage.getItem("ws_custom_cli_path") || "";
+                let currentPath =
+                    uiSettings.getItem("ws_custom_cli_path") || "";
                 if (!currentPath && window.go?.main?.App?.GetCustomCLIPath) {
                     currentPath = await window.go.main.App.GetCustomCLIPath();
                 }
@@ -1647,25 +2035,36 @@ document.addEventListener("DOMContentLoaded", async () => {
             settingsModal.style.display = "flex";
         });
     }
-    if (settingsModalClose) settingsModalClose.addEventListener("click", () => { settingsModal.style.display = "none"; });
+    if (settingsModalClose)
+        settingsModalClose.addEventListener("click", () => {
+            settingsModal.style.display = "none";
+        });
     if (settingsModal) {
         settingsModal.addEventListener("click", (e) => {
-            if (e.target === settingsModal) settingsModal.style.display = "none";
+            if (e.target === settingsModal)
+                settingsModal.style.display = "none";
         });
     }
     if (settingsSaveBtn) {
         settingsSaveBtn.addEventListener("click", async () => {
             const enabled = useCustomCliPath ? useCustomCliPath.checked : false;
-            localStorage.setItem("ws_custom_cli_enabled", enabled ? "true" : "false");
-            const val = (enabled && settingsCliPath) ? settingsCliPath.value.trim() : "";
+            uiSettings.setItem(
+                "ws_custom_cli_enabled",
+                enabled ? "true" : "false",
+            );
+            const val =
+                enabled && settingsCliPath ? settingsCliPath.value.trim() : "";
             if (enabled) {
-                localStorage.setItem("ws_custom_cli_path", val);
+                uiSettings.setItem("ws_custom_cli_path", val);
             } else {
-                localStorage.removeItem("ws_custom_cli_path");
+                uiSettings.removeItem("ws_custom_cli_path");
             }
             if (window.go?.main?.App?.SetCustomCLIPath) {
                 const resolved = await window.go.main.App.SetCustomCLIPath(val);
-                logMsg(`[Settings] Windscribe CLI path: ${resolved}`, "log-info");
+                logMsg(
+                    `[Settings] Windscribe CLI path: ${resolved}`,
+                    "log-info",
+                );
             }
             if (settingsModal) settingsModal.style.display = "none";
         });
@@ -1673,13 +2072,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (settingsResetBtn) {
         settingsResetBtn.addEventListener("click", async () => {
             if (useCustomCliPath) useCustomCliPath.checked = false;
-            localStorage.setItem("ws_custom_cli_enabled", "false");
-            localStorage.removeItem("ws_custom_cli_path");
+            uiSettings.setItem("ws_custom_cli_enabled", "false");
+            uiSettings.removeItem("ws_custom_cli_path");
             syncCustomCliBox();
             if (window.go?.main?.App?.SetCustomCLIPath) {
                 const resolved = await window.go.main.App.SetCustomCLIPath("");
                 if (settingsCliPath) settingsCliPath.value = resolved;
-                logMsg(`[Settings] Windscribe CLI path reset to default: ${resolved}`, "log-info");
+                logMsg(
+                    `[Settings] Windscribe CLI path reset to default: ${resolved}`,
+                    "log-info",
+                );
             }
         });
     }
@@ -1687,111 +2089,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Language Selector, Startup Network Prompt, Environment Check & Guided Tour
     const onboardingModal = document.getElementById("onboardingLangModal");
     const btnOpenLang = document.getElementById("btnOpenLang");
-    const networkSetupModal = document.getElementById("networkSetupModal");
-    const modalCountrySelect = document.getElementById("modalCountrySelect");
-    const modalIspSelect = document.getElementById("modalIspSelect");
-    const modalCustomCountryInput = document.getElementById("modalCustomCountryInput");
-    const modalCustomIspInput = document.getElementById("modalCustomIspInput");
-    const btnConfirmNetworkSetup = document.getElementById("btnConfirmNetworkSetup");
-
-    function populateModalNetworkDropdowns() {
-        if (!modalCountrySelect || !modalIspSelect) return;
-        const defaultCountries = ["Iran", "Russia", "China", "Other / Global"];
-        const allCountries = [...defaultCountries];
-        getStoredCustomCountries().forEach(c => { if (!allCountries.includes(c)) allCountries.push(c); });
-
-        modalCountrySelect.innerHTML = "";
-        allCountries.forEach(c => {
-            const opt = document.createElement("option");
-            opt.value = c;
-            opt.textContent = c;
-            modalCountrySelect.appendChild(opt);
-        });
-        const custCOpt = document.createElement("option");
-        custCOpt.value = "__custom__";
-        custCOpt.textContent = "+ Custom Country...";
-        modalCountrySelect.appendChild(custCOpt);
-
-        const sidebarCountry = document.getElementById("networkCountry")?.value;
-        if (sidebarCountry && allCountries.includes(sidebarCountry)) {
-            modalCountrySelect.value = sidebarCountry;
-        }
-
-        const fillModalIsps = (country) => {
-            const defs = DEFAULT_OPERATORS[country] || ["Other / Direct"];
-            const allOps = [...defs];
-            getStoredCustomOperators(country).forEach(o => { if (!allOps.includes(o)) allOps.push(o); });
-            modalIspSelect.innerHTML = "";
-            allOps.forEach(op => {
-                const opt = document.createElement("option");
-                opt.value = op;
-                opt.textContent = op;
-                modalIspSelect.appendChild(opt);
-            });
-            const custOpOpt = document.createElement("option");
-            custOpOpt.value = "__custom__";
-            custOpOpt.textContent = "+ Custom ISP / Operator...";
-            modalIspSelect.appendChild(custOpOpt);
-            if (modalCustomIspInput) modalCustomIspInput.style.display = "none";
-        };
-
-        fillModalIsps(modalCountrySelect.value);
-        modalCountrySelect.onchange = () => {
-            if (modalCountrySelect.value === "__custom__") {
-                if (modalCustomCountryInput) modalCustomCountryInput.style.display = "block";
-                fillModalIsps("Other / Global");
-            } else {
-                if (modalCustomCountryInput) modalCustomCountryInput.style.display = "none";
-                fillModalIsps(modalCountrySelect.value);
-            }
-        };
-        modalIspSelect.onchange = () => {
-            if (modalCustomIspInput) {
-                modalCustomIspInput.style.display = modalIspSelect.value === "__custom__" ? "block" : "none";
-            }
-        };
-    }
-
-    function openNetworkSetupModal() {
-        if (!networkSetupModal) return;
-        populateModalNetworkDropdowns();
-        networkSetupModal.style.display = "flex";
-    }
-
-    if (btnConfirmNetworkSetup && networkSetupModal) {
-        btnConfirmNetworkSetup.addEventListener("click", () => {
-            let chosenCountry = modalCountrySelect?.value || "Iran";
-            if (chosenCountry === "__custom__") {
-                const typed = modalCustomCountryInput?.value.trim();
-                if (!typed) {
-                    showErrorModal("Country Required", "Please enter your country name.");
-                    return;
-                }
-                saveCustomCountry(typed);
-                chosenCountry = typed;
-            }
-            let chosenIsp = modalIspSelect?.value || "";
-            if (chosenIsp === "__custom__") {
-                const typedOp = modalCustomIspInput?.value.trim();
-                if (!typedOp) {
-                    showErrorModal("Operator Required", "Please enter your ISP / operator name.");
-                    return;
-                }
-                saveCustomOperator(chosenCountry, typedOp);
-                chosenIsp = typedOp;
-            }
-            populateCountrySelect(chosenCountry);
-            populateIspSelect(chosenCountry, chosenIsp);
-            lastValidCountry = chosenCountry;
-            lastValidIsp = chosenIsp;
-            networkSetupModal.style.display = "none";
-
-            if (!localStorage.getItem("ws_tour_done")) {
-                startGuidedTour();
-            }
-        });
-    }
-
     // Interactive Spotlight Guided Tour
     const tourOverlay = document.getElementById("tourOverlay");
     const tourSpotlight = document.getElementById("tourSpotlight");
@@ -1822,7 +2119,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                     right: rect.right,
                     bottom: bottom,
                     width: rect.width,
-                    height: bottom - top
+                    height: bottom - top,
                 };
             }
         }
@@ -1840,8 +2137,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             tipTop = Math.max(16, Math.min(window.innerHeight - 210, rect.top));
         } else {
             tipTop = rect.top - 190;
-            if (tipTop < 16) tipTop = Math.min(window.innerHeight - 200, rect.bottom + 14);
-            tipLeft = Math.max(16, Math.min(window.innerWidth - 336, rect.left));
+            if (tipTop < 16)
+                tipTop = Math.min(window.innerHeight - 200, rect.bottom + 14);
+            tipLeft = Math.max(
+                16,
+                Math.min(window.innerWidth - 336, rect.left),
+            );
         }
         tourTooltip.style.top = `${tipTop}px`;
         tourTooltip.style.left = `${tipLeft}px`;
@@ -1849,7 +2150,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function renderTourStep() {
         if (!tourOverlay || !tourSpotlight || !tourTooltip) return;
-        const lang = localStorage.getItem("ws_lang") || "en";
+        const lang = uiSettings.getItem("ws_lang") || "en";
         const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
         const steps = dict.tourSteps || TRANSLATIONS.en.tourSteps;
         if (!steps || steps.length === 0) return;
@@ -1868,15 +2169,22 @@ document.addEventListener("DOMContentLoaded", async () => {
             target.scrollIntoView({ behavior: "instant", block: "start" });
             requestAnimationFrame(() => positionSpotlightForTarget(target));
             if (typeof ResizeObserver !== "undefined") {
-                tourResizeObserver = new ResizeObserver(() => positionSpotlightForTarget(target));
+                tourResizeObserver = new ResizeObserver(() =>
+                    positionSpotlightForTarget(target),
+                );
                 tourResizeObserver.observe(target);
             }
         }
         if (tourStepTitle) tourStepTitle.textContent = step.title;
         if (tourStepBody) tourStepBody.textContent = step.body;
-        if (tourStepCounter) tourStepCounter.textContent = `${currentTourIdx + 1} / ${steps.length}`;
-        if (btnTourPrev) btnTourPrev.disabled = (currentTourIdx === 0);
-        if (btnTourNext) btnTourNext.textContent = (currentTourIdx === steps.length - 1) ? dict.tourDone : dict.tourNext;
+        if (tourStepCounter)
+            tourStepCounter.textContent = `${currentTourIdx + 1} / ${steps.length}`;
+        if (btnTourPrev) btnTourPrev.disabled = currentTourIdx === 0;
+        if (btnTourNext)
+            btnTourNext.textContent =
+                currentTourIdx === steps.length - 1
+                    ? dict.tourDone
+                    : dict.tourNext;
     }
 
     function startGuidedTour() {
@@ -1892,17 +2200,26 @@ document.addEventListener("DOMContentLoaded", async () => {
             tourResizeObserver = null;
         }
         if (tourOverlay) tourOverlay.style.display = "none";
-        if (markDone) localStorage.setItem("ws_tour_done", "true");
+        if (markDone) uiSettings.setItem("ws_tour_done", "true");
     }
 
-    if (btnTourPrev) btnTourPrev.addEventListener("click", () => { currentTourIdx--; renderTourStep(); });
-    if (btnTourNext) btnTourNext.addEventListener("click", () => { currentTourIdx++; renderTourStep(); });
-    if (btnTourSkip) btnTourSkip.addEventListener("click", () => closeGuidedTour(true));
+    if (btnTourPrev)
+        btnTourPrev.addEventListener("click", () => {
+            currentTourIdx--;
+            renderTourStep();
+        });
+    if (btnTourNext)
+        btnTourNext.addEventListener("click", () => {
+            currentTourIdx++;
+            renderTourStep();
+        });
+    if (btnTourSkip)
+        btnTourSkip.addEventListener("click", () => closeGuidedTour(true));
     if (btnStartTour) btnStartTour.addEventListener("click", startGuidedTour);
     const sidebarScrollEl = document.querySelector(".sidebar-scroll-body");
     const syncTourOnScrollOrResize = () => {
         if (!tourOverlay || tourOverlay.style.display !== "block") return;
-        const lang = localStorage.getItem("ws_lang") || "en";
+        const lang = uiSettings.getItem("ws_lang") || "en";
         const steps = (TRANSLATIONS[lang] || TRANSLATIONS.en).tourSteps;
         const step = steps && steps[currentTourIdx];
         if (step) {
@@ -1910,7 +2227,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (target) positionSpotlightForTarget(target);
         }
     };
-    if (sidebarScrollEl) sidebarScrollEl.addEventListener("scroll", syncTourOnScrollOrResize);
+    if (sidebarScrollEl)
+        sidebarScrollEl.addEventListener("scroll", syncTourOnScrollOrResize);
     window.addEventListener("resize", syncTourOnScrollOrResize);
 
     async function runStartupEnvCheck() {
@@ -1918,9 +2236,16 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (window.go?.main?.App?.CheckEnvironment) {
                 const env = await window.go.main.App.CheckEnvironment();
                 if (env && !env.cliFound) {
-                    showErrorModal("Windscribe CLI Not Found", env.errorMessage || "Windscribe does not appear to be installed or windscribe-cli path is invalid.");
+                    showErrorModal(
+                        "Windscribe CLI Not Found",
+                        env.errorMessage ||
+                            "Windscribe does not appear to be installed or windscribe-cli path is invalid.",
+                    );
                 } else if (env && env.sessionLocked) {
-                    showErrorModal("Windscribe Session Mismatch", env.errorMessage);
+                    showErrorModal(
+                        "Windscribe Session Mismatch",
+                        env.errorMessage,
+                    );
                 }
             }
         } catch (e) {
@@ -1928,17 +2253,77 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
+    const networkModal = document.getElementById("networkSetupModal");
+    const modalCountry = document.getElementById("modalCountrySelect");
+    const modalIsp = document.getElementById("modalIspSelect");
+    const typedCountry = document.getElementById("modalCustomCountryInput");
+    const typedIsp = document.getElementById("modalCustomIspInput");
+    let tourAfterNetworkSetup = false;
+
+    function startNetworkSetup(firstLanguageChoice) {
+        // Empty saved values mean the user skipped setup or cleared the sidebar.
+        if (
+            uiSettings.getItem("ws_network_country") !== null ||
+            uiSettings.getItem("ws_network_isp") !== null
+        ) {
+            if (firstLanguageChoice) startGuidedTour();
+            return;
+        }
+        tourAfterNetworkSetup = firstLanguageChoice;
+        fillCountries(modalCountry, "");
+        fillOperators(modalIsp, "", "");
+        modalIsp.disabled = true;
+        networkModal.style.display = "flex";
+        modalCountry.focus();
+    }
+
+    modalCountry.onchange = () => {
+        typedCountry.style.display =
+            modalCountry.value === "__custom__" ? "block" : "none";
+        fillOperators(modalIsp, modalCountry.value, "");
+        modalIsp.disabled = !modalCountry.value;
+        typedIsp.style.display = "none";
+    };
+    modalIsp.onchange = () => {
+        typedIsp.style.display =
+            modalIsp.value === "__custom__" ? "block" : "none";
+    };
+
+    function closeNetworkSetup() {
+        saveNetworkSelection();
+        networkModal.style.display = "none";
+        if (tourAfterNetworkSetup) startGuidedTour();
+    }
+    document.getElementById("btnSkipNetworkSetup").onclick = closeNetworkSetup;
+    document.getElementById("btnConfirmNetworkSetup").onclick = () => {
+        const customCountry = modalCountry.value === "__custom__";
+        const customIsp = modalIsp.value === "__custom__";
+        const country = customCountry
+            ? typedCountry.value.trim()
+            : modalCountry.value;
+        const isp = customIsp ? typedIsp.value.trim() : modalIsp.value;
+        if (!country || country === "__custom__")
+            return (customCountry ? typedCountry : modalCountry).focus();
+        if (!isp || isp === "__custom__")
+            return (customIsp ? typedIsp : modalIsp).focus();
+        if (customCountry) saveCustomCountry(country);
+        if (customIsp) saveCustomOperator(country, isp);
+        populateCountrySelect(country);
+        populateIspSelect(country, isp);
+        closeNetworkSetup();
+    };
+
     if (onboardingModal) {
-        onboardingModal.querySelectorAll(".lang-choice-btn").forEach(btn => {
+        onboardingModal.querySelectorAll(".lang-choice-btn").forEach((btn) => {
             btn.addEventListener("click", () => {
-                const isFirstRun = !localStorage.getItem("ws_lang");
+                const isFirstRun = !uiSettings.getItem("ws_lang");
                 applyLanguage(btn.dataset.lang || "en");
                 onboardingModal.style.display = "none";
-                if (isFirstRun) openNetworkSetupModal();
+                if (isFirstRun) startNetworkSetup(true);
             });
         });
         onboardingModal.addEventListener("click", (e) => {
-            if (e.target === onboardingModal && localStorage.getItem("ws_lang")) {
+            if (e.target === onboardingModal && uiSettings.getItem("ws_lang")) {
                 onboardingModal.style.display = "none";
             }
         });
@@ -1948,12 +2333,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             onboardingModal.style.display = "flex";
         });
     }
-    const savedLang = localStorage.getItem("ws_lang");
+    const savedLang = uiSettings.getItem("ws_lang");
     if (!savedLang && onboardingModal) {
         onboardingModal.style.display = "flex";
     } else {
         applyLanguage(savedLang || "en");
-        openNetworkSetupModal();
+        startNetworkSetup(false);
     }
     runStartupEnvCheck();
 
@@ -1970,18 +2355,29 @@ document.addEventListener("DOMContentLoaded", async () => {
     function renderShareContent() {
         if (!sharePreviewCanvas || !shareTextArea) return;
         const rows = getSortedVerifiedNodes().slice(0, 14);
-        const activeIsp = rows[0]?.isp || `${lastValidCountry} - ${lastValidIsp}`;
+        const activeIsp = rows[0]?.isp || "—";
         const lines = [
             "Windscribe Analyzer — Verified Nodes",
             `Network: ${activeIsp}`,
-            "========================================"
+            "========================================",
         ];
         rows.forEach((n, idx) => {
             const nick = n.location ? ` (${n.location})` : "";
-            const sni = n.customSni && n.customSni !== "-" ? ` | SNI: ${n.customSni}` : "";
-            const preset = n.antiCensorshipMode && n.antiCensorshipMode !== "-" && n.antiCensorshipMode !== "None" ? ` | Preset: ${n.antiCensorshipMode}` : "";
-            const safeJ = (n.jitter >= 0 && n.jitter <= 60000) ? Math.round(n.jitter) : 0;
-            lines.push(`${idx + 1}. ${n.country} - ${n.city}${nick} | ${n.protocol}:${n.port}${preset}${sni} | Ping: ${Math.round(n.ping)}ms (±${safeJ}ms) | ↓${(n.download || 0).toFixed(2)} ↑${(n.upload || 0).toFixed(2)} Mbps`);
+            const sni =
+                n.customSni && n.customSni !== "-"
+                    ? ` | SNI: ${n.customSni}`
+                    : "";
+            const preset =
+                n.antiCensorshipMode &&
+                n.antiCensorshipMode !== "-" &&
+                n.antiCensorshipMode !== "None"
+                    ? ` | Preset: ${n.antiCensorshipMode}`
+                    : "";
+            const safeJ =
+                n.jitter >= 0 && n.jitter <= 60000 ? Math.round(n.jitter) : 0;
+            lines.push(
+                `${idx + 1}. ${n.country} - ${n.city}${nick} | ${n.protocol}:${n.port}${preset}${sni} | Ping: ${Math.round(n.ping)}ms (±${safeJ}ms) | ↓${(n.download || 0).toFixed(2)} ↑${(n.upload || 0).toFixed(2)} Mbps`,
+            );
         });
         shareTextArea.value = lines.join("\n");
 
@@ -2031,19 +2427,35 @@ document.addEventListener("DOMContentLoaded", async () => {
             ctx.fillStyle = "#79c0ff";
             ctx.fillText(`${n.protocol}:${n.port}`, 370, y);
 
-            const presetStr = (n.antiCensorshipMode && n.antiCensorshipMode !== "-" && n.antiCensorshipMode !== "None") ? n.antiCensorshipMode : "-";
+            const presetStr =
+                n.antiCensorshipMode &&
+                n.antiCensorshipMode !== "-" &&
+                n.antiCensorshipMode !== "None"
+                    ? n.antiCensorshipMode
+                    : "-";
             ctx.fillStyle = "#a5d6ff";
             ctx.fillText(presetStr, 475, y, 105);
 
             ctx.fillStyle = "#8b949e";
-            ctx.fillText(n.customSni && n.customSni !== "-" ? n.customSni : "-", 590, y, 95);
+            ctx.fillText(
+                n.customSni && n.customSni !== "-" ? n.customSni : "-",
+                590,
+                y,
+                95,
+            );
 
-            const safeJ = (n.jitter >= 0 && n.jitter <= 60000) ? Math.round(n.jitter) : 0;
+            const safeJ =
+                n.jitter >= 0 && n.jitter <= 60000 ? Math.round(n.jitter) : 0;
             ctx.fillStyle = "#e3b341";
             ctx.fillText(`${Math.round(n.ping)}ms (±${safeJ})`, 695, y, 110);
 
             ctx.fillStyle = "#3fb950";
-            ctx.fillText(`↓${(n.download || 0).toFixed(1)} ↑${(n.upload || 0).toFixed(1)}`, 815, y, 115);
+            ctx.fillText(
+                `↓${(n.download || 0).toFixed(1)} ↑${(n.upload || 0).toFixed(1)}`,
+                815,
+                y,
+                115,
+            );
         });
     }
 
@@ -2053,7 +2465,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             shareModal.style.display = "flex";
         });
     }
-    if (shareModalClose) shareModalClose.addEventListener("click", () => { shareModal.style.display = "none"; });
+    if (shareModalClose)
+        shareModalClose.addEventListener("click", () => {
+            shareModal.style.display = "none";
+        });
     if (shareModal) {
         shareModal.addEventListener("click", (e) => {
             if (e.target === shareModal) shareModal.style.display = "none";
@@ -2063,26 +2478,39 @@ document.addEventListener("DOMContentLoaded", async () => {
         btnCopyShareText.addEventListener("click", async () => {
             await navigator.clipboard.writeText(shareTextArea.value);
             btnCopyShareText.textContent = "Copied";
-            setTimeout(() => { btnCopyShareText.textContent = "Copy Text"; }, 1500);
+            setTimeout(() => {
+                btnCopyShareText.textContent = "Copy Text";
+            }, 1500);
         });
     }
     if (btnCopyShareImg && sharePreviewCanvas) {
         btnCopyShareImg.addEventListener("click", () => {
             sharePreviewCanvas.toBlob(async (blob) => {
                 if (blob && navigator.clipboard && window.ClipboardItem) {
-                    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+                    await navigator.clipboard.write([
+                        new ClipboardItem({ "image/png": blob }),
+                    ]);
                     btnCopyShareImg.textContent = "Copied";
-                    setTimeout(() => { btnCopyShareImg.textContent = "Copy Image"; }, 1500);
+                    setTimeout(() => {
+                        btnCopyShareImg.textContent = "Copy Image";
+                    }, 1500);
                 }
             }, "image/png");
         });
     }
     if (btnDownloadShareImg && sharePreviewCanvas) {
-        btnDownloadShareImg.addEventListener("click", () => {
-            const link = document.createElement("a");
-            link.download = `windscribe-verified-nodes-${Date.now()}.png`;
-            link.href = sharePreviewCanvas.toDataURL("image/png");
-            link.click();
+        btnDownloadShareImg.addEventListener("click", async () => {
+            btnDownloadShareImg.disabled = true;
+            try {
+                const path = await window.go.main.App.SaveVerifiedNodesPNG(
+                    sharePreviewCanvas.toDataURL("image/png"),
+                );
+                if (path) logMsg("Saved PNG: " + path, "log-info");
+            } catch (err) {
+                logMsg("PNG export failed: " + err, "log-error");
+            } finally {
+                btnDownloadShareImg.disabled = false;
+            }
         });
     }
 });

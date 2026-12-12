@@ -79,6 +79,7 @@ export namespace main {
 	    }
 	}
 	export class TestConfig {
+	    clientBaseline?: ClientSettingsSnapshot;
 	    selectedLocations: LocationData[];
 	    protocolPorts: Record<string, Array<number>>;
 	    masterInjection: boolean;
@@ -112,6 +113,7 @@ export namespace main {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.clientBaseline = this.convertValues(source["clientBaseline"], ClientSettingsSnapshot);
 	        this.selectedLocations = this.convertValues(source["selectedLocations"], LocationData);
 	        this.protocolPorts = source["protocolPorts"];
 	        this.masterInjection = source["masterInjection"];

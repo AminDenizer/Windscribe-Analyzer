@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"time"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -51,8 +50,8 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 
 	// Define styles
 	headerStyle, _ := f.NewStyle(&excelize.Style{
-		Font: &excelize.Font{Bold: true, Color: "#FFFFFF", Size: 11},
-		Fill: excelize.Fill{Type: "pattern", Color: []string{"#1A2332"}, Pattern: 1},
+		Font:      &excelize.Font{Bold: true, Color: "#FFFFFF", Size: 11},
+		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#1A2332"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true},
 		Border: []excelize.Border{
 			{Type: "top", Color: "#3E4C5E", Style: 1},
@@ -63,8 +62,8 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 	})
 
 	greenRowStyle, _ := f.NewStyle(&excelize.Style{
-		Font: &excelize.Font{Color: "#006100", Bold: true, Size: 10},
-		Fill: excelize.Fill{Type: "pattern", Color: []string{"#E2EFDA"}, Pattern: 1},
+		Font:      &excelize.Font{Color: "#006100", Bold: true, Size: 10},
+		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#E2EFDA"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
 		Border: []excelize.Border{
 			{Type: "bottom", Color: "#C6EFCE", Style: 1},
@@ -72,8 +71,8 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 	})
 
 	yellowRowStyle, _ := f.NewStyle(&excelize.Style{
-		Font: &excelize.Font{Color: "#7F6000", Size: 10},
-		Fill: excelize.Fill{Type: "pattern", Color: []string{"#FFF2CC"}, Pattern: 1},
+		Font:      &excelize.Font{Color: "#7F6000", Size: 10},
+		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#FFF2CC"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
 		Border: []excelize.Border{
 			{Type: "bottom", Color: "#FFE29C", Style: 1},
@@ -81,8 +80,8 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 	})
 
 	redRowStyle, _ := f.NewStyle(&excelize.Style{
-		Font: &excelize.Font{Color: "#9C0006", Size: 10},
-		Fill: excelize.Fill{Type: "pattern", Color: []string{"#FCE4D6"}, Pattern: 1},
+		Font:      &excelize.Font{Color: "#9C0006", Size: 10},
+		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#FCE4D6"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
 		Border: []excelize.Border{
 			{Type: "bottom", Color: "#FFC7CE", Style: 1},
@@ -123,6 +122,9 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 				grade = "🟠 Poor"
 				rowStyle = yellowRowStyle
 			}
+		} else if r.Status == "UNVERIFIED" {
+			grade = "Unverified"
+			rowStyle = yellowRowStyle
 		} else {
 			grade = "🔴 Failed / Timeout"
 			rowStyle = redRowStyle
@@ -164,6 +166,12 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 			amneziaStr = "None"
 		}
 
+		var ping, jitter, download, upload interface{}
+		if r.Status == "SUCCESS" {
+			ping, jitter = fmt.Sprintf("%.0f", r.Ping), fmt.Sprintf("%.0f", r.Jitter)
+			download, upload = fmt.Sprintf("%.2f", r.Download), fmt.Sprintf("%.2f", r.Upload)
+		}
+
 		vals := []interface{}{
 			rowIdx + 1,
 			r.Timestamp,
@@ -176,10 +184,7 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 			r.Port,
 			fmt.Sprintf("%.2f", r.Duration),
 			r.Status,
-			fmt.Sprintf("%.0f", r.Ping),
-			fmt.Sprintf("%.0f", r.Jitter),
-			fmt.Sprintf("%.2f", r.Download),
-			fmt.Sprintf("%.2f", r.Upload),
+			ping, jitter, download, upload,
 			tweaksStr,
 			amneziaStr,
 			r.ServerRouting,
@@ -228,13 +233,20 @@ func GenerateExcelReport(results []TestResult, exportPath string) (string, error
 
 	// Determine output path
 	if exportPath == "" {
-		timestamp := time.Now().Format("2006-01-02_15-04-05")
-		exportPath = filepath.Join(".", fmt.Sprintf("Windscribe_Results_%s.xlsx", timestamp))
+		var err error
+		exportPath, err = automaticReportPath()
+		if err != nil {
+			return "", err
+		}
+	}
+
+	if !filepath.IsAbs(exportPath) {
+		return "", fmt.Errorf("report path must be absolute")
 	}
 
 	// Ensure directory exists
 	dir := filepath.Dir(exportPath)
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, 0700); err != nil {
 		return "", err
 	}
 

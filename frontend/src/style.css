@@ -18,7 +18,9 @@
     box-sizing: border-box;
     margin: 0;
     padding: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family:
+        -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+        Arial, sans-serif;
 }
 
 body {
@@ -66,9 +68,16 @@ body {
     gap: 14px;
 }
 
-.sidebar-scroll-body::-webkit-scrollbar { width: 5px; }
-.sidebar-scroll-body::-webkit-scrollbar-thumb { background: #252b36; border-radius: 4px; }
-.sidebar-scroll-body::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+.sidebar-scroll-body::-webkit-scrollbar {
+    width: 5px;
+}
+.sidebar-scroll-body::-webkit-scrollbar-thumb {
+    background: #252b36;
+    border-radius: 4px;
+}
+.sidebar-scroll-body::-webkit-scrollbar-thumb:hover {
+    background: var(--accent);
+}
 
 .sidebar-actions {
     display: flex;
@@ -110,8 +119,13 @@ body {
 }
 
 @keyframes pulseResume {
-    0%, 100% { box-shadow: 0 0 10px rgba(31, 111, 235, 0.35); }
-    50% { box-shadow: 0 0 18px rgba(35, 134, 54, 0.65); }
+    0%,
+    100% {
+        box-shadow: 0 0 10px rgba(31, 111, 235, 0.35);
+    }
+    50% {
+        box-shadow: 0 0 18px rgba(35, 134, 54, 0.65);
+    }
 }
 
 .logo-area h2 {
@@ -190,7 +204,8 @@ body {
 }
 
 /* Modern Inputs & Selects */
-.modern-input, .modern-select {
+.modern-input,
+.modern-select {
     box-sizing: border-box;
     background: var(--bg-input);
     border: 1px solid var(--border);
@@ -219,12 +234,14 @@ body {
     cursor: pointer;
 }
 
-.modern-select option, select option {
+.modern-select option,
+select option {
     background-color: #161b22;
     color: #e6edf3;
 }
 
-.modern-input:focus, .modern-select:focus {
+.modern-input:focus,
+.modern-select:focus {
     border-color: var(--accent);
     box-shadow: 0 0 0 2px var(--accent-glow);
 }
@@ -258,9 +275,12 @@ body {
 .slider {
     position: absolute;
     cursor: pointer;
-    top: 0; left: 0; right: 0; bottom: 0;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
     background-color: #21262d;
-    transition: .3s;
+    transition: 0.3s;
     border: 1px solid #30363d;
 }
 
@@ -272,7 +292,7 @@ body {
     left: 2px;
     bottom: 2px;
     background-color: white;
-    transition: .3s;
+    transition: 0.3s;
 }
 
 input:checked + .slider {
@@ -431,7 +451,7 @@ input:checked + .slider:before {
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 16px;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);
     position: relative;
     overflow: hidden;
 }
@@ -476,7 +496,9 @@ input:checked + .slider:before {
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
 .stat-card:hover .card-icon-badge {
@@ -544,13 +566,19 @@ input:checked + .slider:before {
     line-height: 1.25;
 }
 
-.ping .value { color: #f2cc60; }
-.down .value { color: #58a6ff; }
-.up .value { color: #d2a8ff; }
-.info .value { 
-    color: #e6edf3; 
-    font-size: 1.15rem; 
-    font-weight: 600; 
+.ping .value {
+    color: #f2cc60;
+}
+.down .value {
+    color: #58a6ff;
+}
+.up .value {
+    color: #d2a8ff;
+}
+.info .value {
+    color: #e6edf3;
+    font-size: 1.15rem;
+    font-weight: 600;
 }
 
 /* Log Card */
@@ -669,8 +697,15 @@ input:checked + .slider:before {
 }
 
 @keyframes fadeInRow {
-    from { opacity: 0; transform: translateY(-4px); background: rgba(46, 160, 67, 0.15); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+        background: rgba(46, 160, 67, 0.15);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 .cell-loc {
@@ -682,7 +717,7 @@ input:checked + .slider:before {
 }
 
 .cell-proto {
-    font-family: 'Consolas', monospace;
+    font-family: "Consolas", monospace;
     color: #58a6ff;
 }
 
@@ -708,7 +743,9 @@ input:checked + .slider:before {
     opacity: 0.45;
     pointer-events: none;
     filter: grayscale(0.5);
-    transition: opacity 0.2s ease, filter 0.2s ease;
+    transition:
+        opacity 0.2s ease,
+        filter 0.2s ease;
 }
 
 .log-container {
@@ -718,15 +755,23 @@ input:checked + .slider:before {
     border-radius: 6px;
     padding: 12px;
     overflow-y: auto;
-    font-family: 'Consolas', 'Courier New', monospace;
+    font-family: "Consolas", "Courier New", monospace;
     font-size: 0.85rem;
     line-height: 1.45;
 }
 
-.log-msg { color: var(--text-main); }
-.log-success { color: var(--success); }
-.log-error { color: var(--danger); }
-.log-info { color: var(--accent); }
+.log-msg {
+    color: var(--text-main);
+}
+.log-success {
+    color: var(--success);
+}
+.log-error {
+    color: var(--danger);
+}
+.log-info {
+    color: var(--accent);
+}
 
 /* Protocols & Ports Unified Master Box */
 .protocols-master-card {
@@ -831,8 +876,12 @@ input:checked + .slider:before {
 }
 
 @keyframes syncSpin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .ports-grid label {
@@ -865,19 +914,23 @@ input:checked + .slider:before {
     padding: 6px 8px;
 }
 
-.tree-continent { margin-bottom: 4px; }
+.tree-continent {
+    margin-bottom: 4px;
+}
 .tree-continent-header {
     display: flex;
     align-items: center;
     gap: 6px;
     cursor: pointer;
     padding: 4px 6px;
-    background: rgba(255,255,255,0.02);
+    background: rgba(255, 255, 255, 0.02);
     border-radius: 4px;
     font-weight: 600;
     font-size: 0.85rem;
 }
-.tree-continent-header:hover { background: var(--bg-hover); }
+.tree-continent-header:hover {
+    background: var(--bg-hover);
+}
 
 .tree-countries {
     margin-left: 14px;
@@ -886,7 +939,9 @@ input:checked + .slider:before {
     border-left: 1px solid var(--border);
 }
 
-.tree-country { margin-bottom: 2px; }
+.tree-country {
+    margin-bottom: 2px;
+}
 .tree-country-header {
     display: flex;
     align-items: center;
@@ -896,7 +951,10 @@ input:checked + .slider:before {
     color: var(--text-main);
     font-size: 0.82rem;
 }
-.tree-country-header:hover { background: var(--bg-hover); border-radius: 4px; }
+.tree-country-header:hover {
+    background: var(--bg-hover);
+    border-radius: 4px;
+}
 
 .tree-locations {
     margin-left: 16px;
@@ -915,7 +973,10 @@ input:checked + .slider:before {
     border-radius: 4px;
     text-transform: none;
 }
-.tree-location:hover { background: var(--bg-hover); color: var(--text-main); }
+.tree-location:hover {
+    background: var(--bg-hover);
+    color: var(--text-main);
+}
 
 .tree-icon {
     display: inline-block;
@@ -924,7 +985,9 @@ input:checked + .slider:before {
     color: var(--accent);
     transition: transform 0.2s;
 }
-.tree-icon.open { transform: rotate(90deg); }
+.tree-icon.open {
+    transform: rotate(90deg);
+}
 
 /* Custom Modern Checkbox Design */
 input[type="checkbox"] {
@@ -958,7 +1021,7 @@ input[type="checkbox"]:checked {
 }
 
 input[type="checkbox"]:checked::after {
-    content: '';
+    content: "";
     position: absolute;
     width: 4px;
     height: 8px;
@@ -976,7 +1039,7 @@ input[type="checkbox"]:indeterminate {
 }
 
 input[type="checkbox"]:indeterminate::after {
-    content: '';
+    content: "";
     position: absolute;
     width: 8px;
     height: 2px;
@@ -1114,14 +1177,18 @@ input[type="number"] {
     border: 1px solid #2ea043;
     padding: 12px 16px;
     border-radius: 10px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 16px rgba(46, 160, 67, 0.25);
+    box-shadow:
+        0 8px 24px rgba(0, 0, 0, 0.6),
+        0 0 16px rgba(46, 160, 67, 0.25);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
     z-index: 9999;
     max-width: 440px;
-    transition: opacity 0.25s ease, transform 0.25s ease;
+    transition:
+        opacity 0.25s ease,
+        transform 0.25s ease;
     animation: toastSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1191,7 +1258,9 @@ input[type="number"] {
     line-height: 1;
     padding: 4px 6px;
     border-radius: 4px;
-    transition: color 0.15s, background 0.15s;
+    transition:
+        color 0.15s,
+        background 0.15s;
 }
 
 .toast-close:hover {
@@ -1274,8 +1343,12 @@ input[type="number"] {
 }
 
 @keyframes fadeInModal {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
 }
 
 .dark-modal {
@@ -1329,7 +1402,11 @@ input[type="number"] {
     opacity: 1;
     overflow: hidden;
     padding: 0 2px;
-    transition: max-height 0.25s ease, opacity 0.2s ease, margin 0.25s ease, padding 0.25s ease;
+    transition:
+        max-height 0.25s ease,
+        opacity 0.2s ease,
+        margin 0.25s ease,
+        padding 0.25s ease;
 }
 
 .collapsible-field.is-collapsed {
@@ -1385,7 +1462,9 @@ input[type="number"] {
     font-variant-numeric: tabular-nums;
     z-index: 900;
     pointer-events: none;
-    transition: transform 0.2s ease, opacity 0.2s ease;
+    transition:
+        transform 0.2s ease,
+        opacity 0.2s ease;
 }
 
 .pill-divider {
@@ -1482,8 +1561,15 @@ input[type="number"] {
 }
 
 @keyframes pulseLiveDot {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.45; transform: scale(0.8); }
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.45;
+        transform: scale(0.8);
+    }
 }
 
 .is-proto-disabled input,
@@ -1509,7 +1595,9 @@ input[type="number"] {
     position: fixed;
     border-radius: 10px;
     border: 2px solid #58a6ff;
-    box-shadow: 0 0 0 9999px rgba(1, 4, 9, 0.72), 0 0 18px rgba(88, 166, 255, 0.55);
+    box-shadow:
+        0 0 0 9999px rgba(1, 4, 9, 0.72),
+        0 0 18px rgba(88, 166, 255, 0.55);
     transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     pointer-events: none;
 }
@@ -1525,7 +1613,9 @@ input[type="number"] {
     padding: 14px;
     z-index: 9600;
     pointer-events: auto;
-    transition: top 0.2s ease, left 0.2s ease;
+    transition:
+        top 0.2s ease,
+        left 0.2s ease;
 }
 
 .tour-tooltip-header {

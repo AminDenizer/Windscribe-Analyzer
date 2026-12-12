@@ -34,48 +34,49 @@ func NewOrchestrator(db *DatabaseManager, worker *WindscribeWorker) *Orchestrato
 }
 
 type TestConfig struct {
-	SelectedLocations  []LocationData   `json:"selectedLocations"`
-	ProtocolPorts      map[string][]int `json:"protocolPorts"`
-	MasterInjection    bool             `json:"masterInjection"`
-	ProtocolTweaksMode string           `json:"protocolTweaksMode"`
-	ProtocolTweaks     bool             `json:"protocolTweaks"`
-	AmneziaConfig      string           `json:"amneziaConfig"`
-	ServerRouting      string           `json:"serverRouting"`
-	CustomSNI          string           `json:"customSni"`
-	LargeTLS           bool             `json:"largeTls"`
-	InternalDNS        string           `json:"internalDns"`
-	ISP                string           `json:"isp"`
-	IsResume           bool             `json:"isResume"`
-	SelectionMode      string           `json:"selectionMode"` // "manual", "smart", "discovery", "all"
-	TestPing           bool             `json:"testPing"`
-	TestDownload       bool             `json:"testDownload"`
-	TestUpload         bool             `json:"testUpload"`
-	SpeedWait          int              `json:"speedWait"`
-	Timeout            int              `json:"timeout"`
-	StabilizeEnabled   bool             `json:"stabilizeEnabled"`
-	StabilizeMinBytes  int              `json:"stabilizeMinBytes"`
-	StabilizeUnit      string           `json:"stabilizeUnit"` // "KB" or "MB"
-	StabilizeTimeout   int              `json:"stabilizeTimeout"`
-	SpeedEngine        string           `json:"speedEngine"`      // "ookla", "cloudflare", "both"
-	ShuffleLocations   bool             `json:"shuffleLocations"`
-	ShuffleProtocols   bool             `json:"shuffleProtocols"`
-	ConnectAndHold     bool             `json:"connectAndHold"`
+	ClientBaseline     *ClientSettingsSnapshot `json:"clientBaseline,omitempty"`
+	SelectedLocations  []LocationData          `json:"selectedLocations"`
+	ProtocolPorts      map[string][]int        `json:"protocolPorts"`
+	MasterInjection    bool                    `json:"masterInjection"`
+	ProtocolTweaksMode string                  `json:"protocolTweaksMode"`
+	ProtocolTweaks     bool                    `json:"protocolTweaks"`
+	AmneziaConfig      string                  `json:"amneziaConfig"`
+	ServerRouting      string                  `json:"serverRouting"`
+	CustomSNI          string                  `json:"customSni"`
+	LargeTLS           bool                    `json:"largeTls"`
+	InternalDNS        string                  `json:"internalDns"`
+	ISP                string                  `json:"isp"`
+	IsResume           bool                    `json:"isResume"`
+	SelectionMode      string                  `json:"selectionMode"` // "manual", "smart", "discovery", "all"
+	TestPing           bool                    `json:"testPing"`
+	TestDownload       bool                    `json:"testDownload"`
+	TestUpload         bool                    `json:"testUpload"`
+	SpeedWait          int                     `json:"speedWait"`
+	Timeout            int                     `json:"timeout"`
+	StabilizeEnabled   bool                    `json:"stabilizeEnabled"`
+	StabilizeMinBytes  int                     `json:"stabilizeMinBytes"`
+	StabilizeUnit      string                  `json:"stabilizeUnit"` // "KB" or "MB"
+	StabilizeTimeout   int                     `json:"stabilizeTimeout"`
+	SpeedEngine        string                  `json:"speedEngine"` // "ookla", "cloudflare", "both"
+	ShuffleLocations   bool                    `json:"shuffleLocations"`
+	ShuffleProtocols   bool                    `json:"shuffleProtocols"`
+	ConnectAndHold     bool                    `json:"connectAndHold"`
 }
 
 type EventUpdate struct {
-	Message        string      `json:"message"`
-	Ping           string      `json:"ping"`
-	Down           string      `json:"down"`
-	Up             string      `json:"up"`
-	Status         string      `json:"status"`
-	ResetCards     bool        `json:"resetCards"`
-	ExcelPath      string      `json:"excelPath,omitempty"`
-	CanResume      bool        `json:"canResume"`
-	TestedCount    int         `json:"testedCount"`
-	TotalCount     int         `json:"totalCount"`
-	ConnectedItem  *TestResult `json:"connectedItem,omitempty"`
-	ErrorTitle     string      `json:"errorTitle,omitempty"`
-	ErrorMsg       string      `json:"errorMsg,omitempty"`
+	Message       string      `json:"message"`
+	Ping          string      `json:"ping"`
+	Down          string      `json:"down"`
+	Up            string      `json:"up"`
+	Status        string      `json:"status"`
+	ResetCards    bool        `json:"resetCards"`
+	ExcelPath     string      `json:"excelPath,omitempty"`
+	CanResume     bool        `json:"canResume"`
+	TestedCount   int         `json:"testedCount"`
+	TotalCount    int         `json:"totalCount"`
+	ConnectedItem *TestResult `json:"connectedItem,omitempty"`
+	ErrorTitle    string      `json:"errorTitle,omitempty"`
+	ErrorMsg      string      `json:"errorMsg,omitempty"`
 }
 
 func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig, onConnected func(), sendUpdate func(EventUpdate)) {
@@ -307,12 +308,15 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 		Message: "Synchronizing Anti-Censorship parameters with Windscribe Engine...",
 		Status:  "Configuring...",
 	})
-	_ = o.worker.ApplyConnectionTweaks(ctx, config, func(msg string) {
+	if err := o.worker.ApplyConnectionTweaks(ctx, config, func(msg string) {
 		sendUpdate(EventUpdate{
 			Message: msg,
 			Status:  "Configuring...",
 		})
-	})
+	}); err != nil {
+		sendUpdate(EventUpdate{Status: "Done", ErrorTitle: "Windscribe settings", ErrorMsg: err.Error()})
+		return
+	}
 
 	for i, task := range queue {
 		o.mu.Lock()
@@ -327,10 +331,10 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 			o.mu.Lock()
 			var excelPath string
 			if len(completedResults) > 0 {
-				timestamp := time.Now().Format("2006-01-02_15-04-05")
-				outName := getCachePath(fmt.Sprintf("Windscribe_Results_%s.xlsx", timestamp))
-				if path, err := GenerateExcelReport(completedResults, outName); err == nil {
+				if path, err := GenerateExcelReport(completedResults, ""); err == nil {
 					excelPath = path
+				} else {
+					sendUpdate(EventUpdate{Message: "Excel report failed: " + err.Error()})
 				}
 			}
 			o.completedResults = completedResults
@@ -472,13 +476,15 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 			sendUpdate(EventUpdate{
 				Message: fmt.Sprintf("[%d/%d] Handshake reported on %s (%s:%d). Verifying active adapter & traffic flow (window: %ds, target: %s)...",
 					currentTested, o.totalTasks, targetLoc, task.Protocol, task.Port, maxSec, targetLabel),
-				Status:  "Stabilizing...",
+				Status: "Stabilizing...",
 			})
 
 			startTime := time.Now()
 			maxStabilizeTime := time.Duration(maxSec) * time.Second
 			isStable := false
 			var lastTotalDiff uint64
+			var trafficMeasured, disconnected bool
+			var exitCheckErr error
 
 			// Launch background payload downloader to stimulate real packet flow through the adapter
 			probeCtx, cancelProbe := context.WithCancel(ctx)
@@ -538,6 +544,7 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 				if errStatus == nil {
 					upperStatus := strings.ToUpper(statusOut)
 					if strings.Contains(upperStatus, "DISCONNECTED") && !strings.Contains(upperStatus, "DISCONNECTING") {
+						disconnected = true
 						break
 					}
 				}
@@ -560,7 +567,10 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 					outDiff = curOut - initialOut
 				}
 				totalDiff := inDiff + outDiff
-				lastTotalDiff = totalDiff
+				if isUp {
+					lastTotalDiff = totalDiff
+					trafficMeasured = true
+				}
 
 				formatTransferred := func(b uint64) string {
 					if unit == "MB" || b >= 1024*1024 {
@@ -587,7 +597,9 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 					if expectedCode == "" {
 						expectedCode = countryNameToCode[task.Country]
 					}
-					if ok, _, _ := verifyTunnelDestination(ctx, expectedCode); ok {
+					ok, _, err := verifyTunnelDestination(ctx, expectedCode)
+					exitCheckErr = err
+					if ok {
 						isStable = true
 						cancelProbe()
 						break
@@ -598,15 +610,29 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 
 			// If adapter didn't reach threshold within window or connection dropped:
 			if !isStable || !o.worker.IsConnected(ctx) {
-				task.Status = "FLAPPING"
+				task.Status = "UNVERIFIED"
+				reason := "adapter traffic counters unavailable; exit location unverified"
+				switch {
+				case ctx.Err() != nil:
+					reason = "verification interrupted"
+				case disconnected:
+					task.Status = "FLAPPING"
+					reason = "Windscribe reported a disconnect during verification"
+				case isStable:
+					reason = "Windscribe no longer reports an active connection"
+				case trafficMeasured:
+					reason = fmt.Sprintf("measured %.1f KB of adapter traffic (target %s)", float64(lastTotalDiff)/1024, targetLabel)
+				case exitCheckErr != nil:
+					reason += ": " + exitCheckErr.Error()
+				}
 				o.db.RecordResult(task)
 				completedResults = append(completedResults, task)
 				o.mu.Lock()
 				o.completedResults = completedResults
 				o.mu.Unlock()
 				sendUpdate(EventUpdate{
-					Message:     fmt.Sprintf("Tunnel stalled on %s (%s:%d): transferred %.1f KB (< %s) within %ds. Disconnecting cleanly.", targetLoc, task.Protocol, task.Port, float64(lastTotalDiff)/1024, targetLabel, maxSec),
-					Status:      "Flapping",
+					Message:     fmt.Sprintf("Connection verification failed on %s (%s:%d): %s.", targetLoc, task.Protocol, task.Port, reason),
+					Status:      task.Status,
 					TestedCount: len(completedResults),
 					TotalCount:  o.totalTasks,
 				})
@@ -672,147 +698,147 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 			TotalCount:  o.totalTasks,
 		})
 
-			// Trigger online background sync if needed
-			if onConnected != nil {
-				go onConnected()
-			}
+		// Trigger online background sync if needed
+		if onConnected != nil {
+			go onConnected()
+		}
 
-			// Wait specified seconds for route stability (abortable via context)
-			sleepDuration := time.Duration(config.SpeedWait) * time.Second
-			if sleepDuration < 1*time.Second {
-				sleepDuration = 1 * time.Second
-			}
-			select {
-			case <-ctx.Done():
-			case <-time.After(sleepDuration):
-			}
+		// Wait specified seconds for route stability (abortable via context)
+		sleepDuration := time.Duration(config.SpeedWait) * time.Second
+		if sleepDuration < 1*time.Second {
+			sleepDuration = 1 * time.Second
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(sleepDuration):
+		}
 
-			// Step 2: Progressive Speedtest Measurement (Ookla / Cloudflare / Both)
-			engine := strings.ToLower(strings.TrimSpace(config.SpeedEngine))
-			if engine == "" {
-				engine = "ookla"
+		// Step 2: Progressive Speedtest Measurement (Ookla / Cloudflare / Both)
+		engine := strings.ToLower(strings.TrimSpace(config.SpeedEngine))
+		if engine == "" {
+			engine = "ookla"
+		}
+
+		runOokla := func() bool {
+			speedtestClient := speedtest.New()
+			serverList, err := speedtestClient.FetchServers()
+			if err != nil || len(serverList) == 0 {
+				return false
 			}
-
-			runOokla := func() bool {
-				speedtestClient := speedtest.New()
-				serverList, err := speedtestClient.FetchServers()
-				if err != nil || len(serverList) == 0 {
-					return false
-				}
-				targets, err := serverList.FindServer([]int{})
-				if err != nil || len(targets) == 0 {
-					targets = serverList
-				}
-				s := targets[0]
-
-				if config.TestPing {
-					sendUpdate(EventUpdate{
-						Message: fmt.Sprintf("Testing Ookla Latency & Jitter on %s...", s.Name),
-						Status:  "Testing Latency...",
-					})
-					s.PingTest(nil)
-					task.Ping = float64(s.Latency.Milliseconds())
-					if task.Ping < 0 {
-						task.Ping = 0
-					}
-					task.Jitter = float64(s.Jitter.Milliseconds())
-					if task.Jitter < 0 || task.Jitter > 60000 {
-						task.Jitter = 0
-					}
-					sendUpdate(EventUpdate{
-						Ping:    fmt.Sprintf("%.0f ms (Jitter: %.0f ms)", task.Ping, task.Jitter),
-						Message: fmt.Sprintf("Ookla Ping: %.0f ms, Jitter: %.0f ms", task.Ping, task.Jitter),
-						Status:  "Testing Download...",
-					})
-				}
-				if config.TestDownload {
-					sendUpdate(EventUpdate{
-						Message: "Testing Ookla Download speed...",
-						Status:  "Testing Download...",
-					})
-					s.DownloadTest()
-					task.Download = float64(s.DLSpeed) / 125000
-					if task.Download < 0 {
-						task.Download = 0
-					}
-					sendUpdate(EventUpdate{
-						Down:    fmt.Sprintf("%.2f Mbps", task.Download),
-						Message: fmt.Sprintf("Ookla Download Speed: %.2f Mbps", task.Download),
-						Status:  "Testing Upload...",
-					})
-				}
-				if config.TestUpload {
-					sendUpdate(EventUpdate{
-						Message: "Testing Ookla Upload speed...",
-						Status:  "Testing Upload...",
-					})
-					s.UploadTest()
-					task.Upload = float64(s.ULSpeed) / 125000
-					if task.Upload < 0 {
-						task.Upload = 0
-					}
-					sendUpdate(EventUpdate{
-						Up:      fmt.Sprintf("%.2f Mbps", task.Upload),
-						Message: fmt.Sprintf("Ookla Upload Speed: %.2f Mbps", task.Upload),
-						Status:  "Saved",
-					})
-				}
-				return true
+			targets, err := serverList.FindServer([]int{})
+			if err != nil || len(targets) == 0 {
+				targets = serverList
 			}
+			s := targets[0]
 
-			runCloudflare := func() bool {
+			if config.TestPing {
 				sendUpdate(EventUpdate{
-					Message: "Testing Cloudflare Speedtest (speed.cloudflare.com)...",
-					Status:  "Testing Cloudflare...",
+					Message: fmt.Sprintf("Testing Ookla Latency & Jitter on %s...", s.Name),
+					Status:  "Testing Latency...",
 				})
-				cfPing, cfJitter, cfDown, cfUp, cfErr := runCloudflareSpeedtest(ctx, config.TestPing, config.TestDownload, config.TestUpload)
-				if cfErr != nil {
-					sendUpdate(EventUpdate{
-						Message: fmt.Sprintf("Cloudflare speedtest failed: %v", cfErr),
-						Status:  "Cloudflare N/A",
-					})
-					return false
+				s.PingTest(nil)
+				task.Ping = float64(s.Latency.Milliseconds())
+				if task.Ping < 0 {
+					task.Ping = 0
 				}
-				task.Ping = cfPing
-				task.Jitter = cfJitter
-				task.Download = cfDown
-				task.Upload = cfUp
+				task.Jitter = float64(s.Jitter.Milliseconds())
+				if task.Jitter < 0 || task.Jitter > 60000 {
+					task.Jitter = 0
+				}
 				sendUpdate(EventUpdate{
 					Ping:    fmt.Sprintf("%.0f ms (Jitter: %.0f ms)", task.Ping, task.Jitter),
+					Message: fmt.Sprintf("Ookla Ping: %.0f ms, Jitter: %.0f ms", task.Ping, task.Jitter),
+					Status:  "Testing Download...",
+				})
+			}
+			if config.TestDownload {
+				sendUpdate(EventUpdate{
+					Message: "Testing Ookla Download speed...",
+					Status:  "Testing Download...",
+				})
+				s.DownloadTest()
+				task.Download = float64(s.DLSpeed) / 125000
+				if task.Download < 0 {
+					task.Download = 0
+				}
+				sendUpdate(EventUpdate{
 					Down:    fmt.Sprintf("%.2f Mbps", task.Download),
+					Message: fmt.Sprintf("Ookla Download Speed: %.2f Mbps", task.Download),
+					Status:  "Testing Upload...",
+				})
+			}
+			if config.TestUpload {
+				sendUpdate(EventUpdate{
+					Message: "Testing Ookla Upload speed...",
+					Status:  "Testing Upload...",
+				})
+				s.UploadTest()
+				task.Upload = float64(s.ULSpeed) / 125000
+				if task.Upload < 0 {
+					task.Upload = 0
+				}
+				sendUpdate(EventUpdate{
 					Up:      fmt.Sprintf("%.2f Mbps", task.Upload),
-					Message: fmt.Sprintf("Cloudflare: Ping=%.0fms (Jitter=%.0fms) | Down=%.2fMbps | Up=%.2fMbps", task.Ping, task.Jitter, task.Download, task.Upload),
+					Message: fmt.Sprintf("Ookla Upload Speed: %.2f Mbps", task.Upload),
 					Status:  "Saved",
 				})
-				return true
 			}
+			return true
+		}
 
-			ooklaOK := false
-			cfOK := false
-			switch engine {
-			case "cloudflare":
-				cfOK = runCloudflare()
-			case "both":
-				ooklaOK = runOokla()
-				cfOK = runCloudflare()
-			default:
-				ooklaOK = runOokla()
+		runCloudflare := func() bool {
+			sendUpdate(EventUpdate{
+				Message: "Testing Cloudflare Speedtest (speed.cloudflare.com)...",
+				Status:  "Testing Cloudflare...",
+			})
+			cfPing, cfJitter, cfDown, cfUp, cfErr := runCloudflareSpeedtest(ctx, config.TestPing, config.TestDownload, config.TestUpload)
+			if cfErr != nil {
+				sendUpdate(EventUpdate{
+					Message: fmt.Sprintf("Cloudflare speedtest failed: %v", cfErr),
+					Status:  "Cloudflare N/A",
+				})
+				return false
 			}
+			task.Ping = cfPing
+			task.Jitter = cfJitter
+			task.Download = cfDown
+			task.Upload = cfUp
+			sendUpdate(EventUpdate{
+				Ping:    fmt.Sprintf("%.0f ms (Jitter: %.0f ms)", task.Ping, task.Jitter),
+				Down:    fmt.Sprintf("%.2f Mbps", task.Download),
+				Up:      fmt.Sprintf("%.2f Mbps", task.Upload),
+				Message: fmt.Sprintf("Cloudflare: Ping=%.0fms (Jitter=%.0fms) | Down=%.2fMbps | Up=%.2fMbps", task.Ping, task.Jitter, task.Download, task.Upload),
+				Status:  "Saved",
+			})
+			return true
+		}
 
-			if ooklaOK || cfOK {
-				sendUpdate(EventUpdate{
-					Message: fmt.Sprintf("Results for %s (%s:%d): Ping=%.0fms | Down=%.2fMbps | Up=%.2fMbps",
-						targetLoc, task.Protocol, task.Port, task.Ping, task.Download, task.Upload),
-					Status:        "Saved",
-					ConnectedItem: &task,
-				})
-			} else {
-				sendUpdate(EventUpdate{
-					Message:       "Speedtest server unavailable or blocked.",
-					Status:        "Server N/A",
-					ConnectedItem: &task,
-				})
-			}
+		ooklaOK := false
+		cfOK := false
+		switch engine {
+		case "cloudflare":
+			cfOK = runCloudflare()
+		case "both":
+			ooklaOK = runOokla()
+			cfOK = runCloudflare()
+		default:
+			ooklaOK = runOokla()
+		}
+
+		if ooklaOK || cfOK {
+			sendUpdate(EventUpdate{
+				Message: fmt.Sprintf("Results for %s (%s:%d): Ping=%.0fms | Down=%.2fMbps | Up=%.2fMbps",
+					targetLoc, task.Protocol, task.Port, task.Ping, task.Download, task.Upload),
+				Status:        "Saved",
+				ConnectedItem: &task,
+			})
+		} else {
+			sendUpdate(EventUpdate{
+				Message:       "Speedtest server unavailable or blocked.",
+				Status:        "Server N/A",
+				ConnectedItem: &task,
+			})
+		}
 
 		o.db.RecordResult(task)
 		completedResults = append(completedResults, task)
@@ -829,10 +855,10 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 
 			var excelPath string
 			if len(completedResults) > 0 {
-				timestamp := time.Now().Format("2006-01-02_15-04-05")
-				outName := getCachePath(fmt.Sprintf("Windscribe_Results_%s.xlsx", timestamp))
-				if path, err := GenerateExcelReport(completedResults, outName); err == nil {
+				if path, err := GenerateExcelReport(completedResults, ""); err == nil {
 					excelPath = path
+				} else {
+					sendUpdate(EventUpdate{Message: "Excel report failed: " + err.Error()})
 				}
 			}
 
@@ -867,25 +893,44 @@ func (o *Orchestrator) StartTesting(parentCtx context.Context, config TestConfig
 	// Automatic Excel export at end of testing
 	var excelPath string
 	if len(completedResults) > 0 {
-		timestamp := time.Now().Format("2006-01-02_15-04-05")
-		outName := getCachePath(fmt.Sprintf("Windscribe_Results_%s.xlsx", timestamp))
-		if path, err := GenerateExcelReport(completedResults, outName); err == nil {
+		if path, err := GenerateExcelReport(completedResults, ""); err == nil {
 			excelPath = path
 			sendUpdate(EventUpdate{
 				Message: fmt.Sprintf("Excel report generated automatically: %s", filepath.Base(path)),
 				Status:  "Done",
 			})
+		} else {
+			sendUpdate(EventUpdate{Message: "Excel report failed: " + err.Error()})
 		}
 	}
 
 	sendUpdate(EventUpdate{
-		Message:     "All queued tests completed successfully!",
+		Message:     summarizeResults(completedResults),
 		Status:      "Done",
 		CanResume:   false,
 		TestedCount: len(completedResults),
 		TotalCount:  o.totalTasks,
 		ExcelPath:   excelPath,
 	})
+}
+
+func summarizeResults(results []TestResult) string {
+	counts := make(map[string]int)
+	for _, result := range results {
+		counts[result.Status]++
+	}
+	var parts []string
+	for _, outcome := range []struct{ status, label string }{
+		{"SUCCESS", "verified"}, {"UNVERIFIED", "unverified"}, {"TIMEOUT", "timed out"}, {"FLAPPING", "disconnected"}, {"ROUTING_LEAK", "route verification failed"}, {"CLI_ERROR", "CLI errors"},
+	} {
+		if n := counts[outcome.status]; n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", n, outcome.label))
+		}
+	}
+	if len(parts) == 0 {
+		return fmt.Sprintf("%d tests completed.", len(results))
+	}
+	return fmt.Sprintf("%d tests completed: %s.", len(results), strings.Join(parts, ", "))
 }
 
 func (o *Orchestrator) Stop() {

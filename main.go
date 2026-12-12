@@ -2,6 +2,8 @@ package main
 
 import (
 	"embed"
+	"log"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -11,13 +13,33 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// AppVersion is injected at build time via -ldflags "-X main.AppVersion=...".
+var AppVersion = "dev"
+
 func main() {
 	// Create an instance of the app structure
 	app := NewApp()
+	paths, err := resolveStorage()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := paths.prepare(); err != nil {
+		log.Fatal(err)
+	}
+	db, err := NewDatabaseManager(filepath.Join(paths.Data, "windscribe_results.db"))
+	if err != nil {
+		log.Fatalf("database initialization: %v", err)
+	}
+	app.paths, app.db = paths, db
+	defer db.db.Close()
 
 	// Create application with options
-	err := wails.Run(&options.App{
-		Title:     "windscribe-ultra-tester",
+	title := "Windscribe Analyzer"
+	if AppVersion != "" && AppVersion != "dev" {
+		title = "Windscribe Analyzer " + AppVersion
+	}
+	err = wails.Run(&options.App{
+		Title:     title,
 		Width:     1200,
 		Height:    800,
 		MinWidth:  980,
