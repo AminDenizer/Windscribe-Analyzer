@@ -490,3 +490,8 @@ func (a *App) CheckEnvironment() EnvironmentStatus {
 	}
 	return res
 }
+
+// GetAppVersion returns the build-time injected application version.
+func (a *App) GetAppVersion() string {
+	return AppVersion
+}

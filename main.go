@@ -13,6 +13,9 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// AppVersion is injected at build time via -ldflags "-X main.AppVersion=...".
+var AppVersion = "dev"
+
 func main() {
 	// Create an instance of the app structure
 	app := NewApp()
@@ -31,8 +34,12 @@ func main() {
 	defer db.db.Close()
 
 	// Create application with options
+	title := "Windscribe Analyzer"
+	if AppVersion != "" && AppVersion != "dev" {
+		title = "Windscribe Analyzer " + AppVersion
+	}
 	err = wails.Run(&options.App{
-		Title:     "windscribe-ultra-tester",
+		Title:     title,
 		Width:     1200,
 		Height:    800,
 		MinWidth:  980,

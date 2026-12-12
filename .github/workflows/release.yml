@@ -138,13 +138,13 @@ jobs:
       - name: Build Windows app and NSIS installer
         if: matrix.os == 'windows'
         shell: pwsh
-        run: wails build -clean -platform '${{ matrix.platform }}' -nsis
+        run: wails build -clean -platform '${{ matrix.platform }}' -nsis -ldflags "-X main.AppVersion=${{ github.ref_name }}"
       - name: Build macOS app
         if: matrix.os == 'macos'
-        run: wails build -clean -platform '${{ matrix.platform }}'
+        run: wails build -clean -platform '${{ matrix.platform }}' -ldflags "-X main.AppVersion=${{ github.ref_name }}"
       - name: Build Linux app
         if: matrix.os == 'linux'
-        run: wails build -clean -platform '${{ matrix.platform }}' -tags webkit2_41
+        run: wails build -clean -platform '${{ matrix.platform }}' -tags webkit2_41 -ldflags "-X main.AppVersion=${{ github.ref_name }}"
       - name: Package Windows
         if: matrix.os == 'windows'
         shell: pwsh
